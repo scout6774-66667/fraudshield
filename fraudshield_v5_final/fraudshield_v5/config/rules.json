@@ -1,0 +1,153 @@
+{
+  "version": "5.0",
+  "rules": [
+    {
+      "id": "velocity_burst",
+      "name": "Transaction Velocity Burst",
+      "description": "5+ transactions in last 10 minutes",
+      "category": "velocity",
+      "severity": "critical",
+      "base_weight": 30,
+      "confidence": 0.92,
+      "dynamic": true
+    },
+    {
+      "id": "impossible_travel",
+      "name": "Impossible Geographic Travel",
+      "description": "Transaction speed >800 km/h between locations",
+      "category": "geo",
+      "severity": "critical",
+      "base_weight": 40,
+      "confidence": 0.97,
+      "dynamic": true
+    },
+    {
+      "id": "amount_deviation",
+      "name": "Spending Deviation Alert",
+      "description": "Amount >3x user's personal average",
+      "category": "behavioral",
+      "severity": "high",
+      "base_weight": 25,
+      "confidence": 0.85,
+      "dynamic": true
+    },
+    {
+      "id": "late_night",
+      "name": "Late-Night Transaction (02–05 AM)",
+      "description": "Transaction in high-risk hours 02:00–05:00",
+      "category": "temporal",
+      "severity": "medium",
+      "base_weight": 15,
+      "confidence": 0.70,
+      "dynamic": false
+    },
+    {
+      "id": "unknown_merchant",
+      "name": "Unknown / Unverified Merchant",
+      "description": "Merchant has high-risk or unverified profile",
+      "category": "merchant",
+      "severity": "high",
+      "base_weight": 20,
+      "confidence": 0.80,
+      "dynamic": true
+    },
+    {
+      "id": "high_distance",
+      "name": "Far from Home Location",
+      "description": "Transaction distance >200 km from home",
+      "category": "geo",
+      "severity": "medium",
+      "base_weight": 18,
+      "confidence": 0.75,
+      "dynamic": true
+    },
+    {
+      "id": "prior_fraud",
+      "name": "Prior Fraud History",
+      "description": "Customer has 2+ prior fraud incidents",
+      "category": "history",
+      "severity": "critical",
+      "base_weight": 35,
+      "confidence": 0.95,
+      "dynamic": true
+    },
+    {
+      "id": "international_txn",
+      "name": "International / Cross-Border Transaction",
+      "description": "Merchant category is International",
+      "category": "merchant",
+      "severity": "medium",
+      "base_weight": 14,
+      "confidence": 0.65,
+      "dynamic": false
+    },
+    {
+      "id": "velocity_location",
+      "name": "Multi-Location Velocity",
+      "description": "Same card used at 3+ distinct locations within 1 hour",
+      "category": "velocity",
+      "severity": "critical",
+      "base_weight": 32,
+      "confidence": 0.90,
+      "dynamic": true
+    },
+    {
+      "id": "high_amount_absolute",
+      "name": "Very High Absolute Amount",
+      "description": "Transaction amount exceeds $5000",
+      "category": "amount",
+      "severity": "high",
+      "base_weight": 20,
+      "confidence": 0.78,
+      "dynamic": false
+    },
+    {
+      "id": "new_merchant_type",
+      "name": "New Merchant Category",
+      "description": "Customer transacting with new merchant category for first time",
+      "category": "behavioral",
+      "severity": "low",
+      "base_weight": 8,
+      "confidence": 0.60,
+      "dynamic": true
+    },
+    {
+      "id": "extreme_velocity",
+      "name": "Extreme Transaction Frequency",
+      "description": "8+ transactions in last hour",
+      "category": "velocity",
+      "severity": "critical",
+      "base_weight": 38,
+      "confidence": 0.94,
+      "dynamic": true
+    }
+  ],
+  "merchant_risk_profiles": {
+    "Amazon": 5,
+    "Walmart": 5,
+    "Target": 5,
+    "Netflix": 3,
+    "Uber": 8,
+    "Zomato": 6,
+    "PhonePe": 7,
+    "Flipkart": 6,
+    "Best Buy": 8,
+    "Shell Gas": 10,
+    "ATM Withdrawal": 18,
+    "Unknown Vendor": 28,
+    "Unknown": 28,
+    "Simulated": 22,
+    "International": 20
+  },
+  "thresholds": {
+    "fraud_decision": 0.55,
+    "critical_band": 0.70,
+    "high_band": 0.55,
+    "medium_band": 0.35,
+    "velocity_window_minutes": 10,
+    "geo_impossible_speed_kmh": 800,
+    "amount_deviation_multiplier": 3.0,
+    "late_night_start": 2,
+    "late_night_end": 5
+  }
+}

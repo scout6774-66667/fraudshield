@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block title %}Timeline{% endblock %}
+{% block page_title %}Transaction Timeline{% endblock %}
+{% block breadcrumb %}/ history · timeline{% endblock %}
+
+{% block extra_head %}
+<style>
+.search-row { display:flex; gap:10px; align-items:center; margin-bottom:14px; flex-wrap:wrap; }
+.search-wrap { position:relative; flex:1; min-width:200px; max-width:360px; }
+.search-icon { position:absolute; left:11px; top:50%; transform:translateY(-50%); font-size:13px; color:var(--text-3); pointer-events:none; }
+.search-in { padding-left:32px !important; }
+
+.filter-pills { display:flex; gap:6px; flex-wrap:wrap; }
+.fpill {
+  padding:5px 13px; border-radius:20px;
+  font-family:var(--font-mono); font-size:9.5px;
+  letter-spacing:1px; text-transform:uppercase;
+  border:1px solid var(--border-dim); background:var(--bg-3);
+  color:var(--text-2); cursor:pointer; transition:all 0.15s;
+  text-decoration:none;
+}
+.fpill:hover { background:var(--bg-4); color:var(--text-0); }
+.fpill.a-all      { border-color:var(--cyan); color:var(--cyan); background:var(--cyan-dim); }
+.fpill.a-fraud    { border-color:var(--red); color:var(--red); background:var(--red-dim); }
+.fpill.a-legit    { border-color:var(--green); color:var(--green); background:var(--green-dim); }
+.fpill.a-critical { border-color:var(--risk-critical); color:var(--risk-critical); background:rgba(255,26,60,0.10); }
+.fpill.a-high     { border-color:var(--risk-high); color:var(--risk-high); background:rgba(255,140,0,0.10); }
+.fpill.a-medium   { border-color:var(--risk-medium); color:var(--risk-medium); background:rgba(240,192,64,0.10); }
+.fpill.a-low      { border-color:var(--risk-low); color:var(--risk-low); background:rgba(0,230,118,0.08); }
+
+.sort-lbl { font-family:var(--font-mono); font-size:10px; color:var(--text-3); white-space:nowrap; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div class="card-title"><span class="dot"></span>Transaction Timeline</div>
+    <span style="font-family:var(--font-mono);font-size:9px;color:var(--text-3)">{{ total }} records</span>
+  </div>
+  <div class="card-body">
+    <!-- Search & Filter Bar -->
+    <div class="search-row">
+      <form method="GET" style="display:contents">
+        <input type="hidden" name="filter" value="{{ filter_label }}">
+        <input type="hidden" name="band"   value="{{ band_filter }}">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input type="text" name="search" class="form-input search-in"
+            placeholder="Search ID, customer, merchant…" value="{{ search }}">
+        </div>
+        <button type="submit" class="btn btn-ghost">Search</button>
+        {% if search %}<a href="{{ url_for('history') }}" class="btn btn-ghost">✕</a>{% endif %}
+      </form>
+
+      <div class="filter-pills">
+        <a href="{{ url_for('history', search=search, band=band_filter, filter='all') }}"   class="fpill {{ 'a-all' if filter_label=='all' else '' }}">All</a>
+        <a href="{{ url_for('history', search=search, band=band_filter, filter='fraud') }}" class="fpill {{ 'a-fraud' if filter_label=='fraud' else '' }}">Fraud</a>
+        <a href="{{ url_for('history', search=search, band=band_filter, filter='legit') }}" class="fpill {{ 'a-legit' if filter_label=='legit' else '' }}">Legit</a>
+      </div>
+
+      <div class="filter-pills">
+        <span class="sort-lbl">Band:</span>
+        {% for band, cls in [('all','a-all'),('CRITICAL','a-critical'),('HIGH','a-high'),('MEDIUM','a-medium'),('LOW','a-low')] %}
+        <a href="{{ url_for('history', search=search, filter=filter_label, band=band) }}"
+           class="fpill {{ cls if band_filter==(band) else '' }}">{{ band }}</a>
+        {% endfor %}
+      </div>
+
+      <span style="margin-left:auto;font-family:var(--font-mono);font-size:9px;color:var(--text-3)">Page {{ page }}/{{ total_pages }}</span>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Customer</th><th>Merchant</th><th>Category</th>
+            <th>Amount</th><th>Risk Score</th><th>Band</th>
+            <th>Confidence</th><th>Status</th><th>Feedback</th>
+            <th>Time</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in transactions %}
+          <tr>
+            <td><span class="mono text-cyan" style="font-size:10px">{{ t.id }}</span></td>
+            <td>
+              <button onclick="showTimeline('{{ t.customer_id }}')"
+                style="background:none;border:none;cursor:pointer;font-family:var(--font-mono);font-size:11px;color:var(--cyan);padding:0;text-decoration:underline dotted">
+                {{ t.customer_id }}
+              </button>
+            </td>
+            <td style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px">{{ t.merchant }}</td>
+            <td><span style="font-size:10px;color:var(--text-2)">{{ t.get('category','Online') }}</span></td>
+            <td><span class="mono">${{ t.amount|int }}</span></td>
+            <td>
+              <div class="risk-bar-wrap">
+                <div class="risk-bar-track" style="min-width:48px">
+                  <div class="risk-bar-fill" style="width:{{t.risk_score}}%;background:{{ 'var(--risk-critical)' if t.risk_score>=70 else ('var(--risk-high)' if t.risk_score>=55 else ('var(--risk-medium)' if t.risk_score>=35 else 'var(--risk-low)')) }}"></div>
+                </div>
+                <span class="risk-val" style="color:{{ 'var(--risk-critical)' if t.risk_score>=70 else ('var(--risk-high)' if t.risk_score>=55 else ('var(--risk-medium)' if t.risk_score>=35 else 'var(--risk-low)')) }}">{{t.risk_score}}</span>
+              </div>
+            </td>
+            <td><span class="badge band-{{ t.get('risk_band','LOW') }}">{{ t.get('risk_band','LOW') }}</span></td>
+            <td><span class="mono" style="font-size:10px;color:var(--text-2)">{{ t.confidence }}%</span></td>
+            <td><span class="badge {{ 'badge-fraud' if t.is_fraud else 'badge-legit' }}">{{ t.status }}</span></td>
+            <td>
+              {% if t.feedback %}
+              <span style="font-family:var(--font-mono);font-size:9px;color:{{ 'var(--red)' if t.feedback=='confirmed_fraud' else 'var(--green)' }}">
+                {{ '🚨 Fraud' if t.feedback=='confirmed_fraud' else '✅ FP' }}
+              </span>
+              {% else %}
+              <span style="color:var(--text-3);font-size:10px">—</span>
+              {% endif %}
+            </td>
+            <td><span class="mono" style="font-size:10px;color:var(--text-2)">{{ t.timestamp[5:] }}</span></td>
+            <td><a href="{{ url_for('analysis', txn_id=t.id) }}" class="btn btn-ghost" style="padding:3px 8px;font-size:10px">→</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="12" style="text-align:center;color:var(--text-3);padding:40px;font-family:var(--font-mono)">No transactions found</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="flex items-center justify-between mt-4">
+      <div style="font-size:11px;font-family:var(--font-mono);color:var(--text-3)">
+        Showing {{ ((page-1)*15)+1 }}–{{ [page*15, total]|min }} of {{ total }}
+      </div>
+      <div class="pagination">
+        <a href="{{ url_for('history', page=1, search=search, filter=filter_label, band=band_filter) }}" class="page-btn {{ 'disabled' if page<=1 else '' }}">«</a>
+        <a href="{{ url_for('history', page=page-1, search=search, filter=filter_label, band=band_filter) }}" class="page-btn {{ 'disabled' if page<=1 else '' }}">‹</a>
+        {% for p in range([1,page-2]|max, [total_pages+1,page+3]|min) %}
+        <a href="{{ url_for('history', page=p, search=search, filter=filter_label, band=band_filter) }}" class="page-btn {{ 'active' if p==page else '' }}">{{ p }}</a>
+        {% endfor %}
+        <a href="{{ url_for('history', page=page+1, search=search, filter=filter_label, band=band_filter) }}" class="page-btn {{ 'disabled' if page>=total_pages else '' }}">›</a>
+        <a href="{{ url_for('history', page=total_pages, search=search, filter=filter_label, band=band_filter) }}" class="page-btn {{ 'disabled' if page>=total_pages else '' }}">»</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Customer Timeline Modal -->
+<div id="tl-modal" style="display:none;position:fixed;inset:0;background:rgba(3,5,11,0.85);z-index:1000;backdrop-filter:blur(8px);align-items:center;justify-content:center">
+  <div style="background:var(--bg-2);border:1px solid var(--border);border-radius:var(--radius-xl);width:700px;max-width:95vw;max-height:80vh;overflow:hidden;display:flex;flex-direction:column">
+    <div style="padding:18px 22px;border-bottom:1px solid var(--border-dim);display:flex;justify-content:space-between;align-items:center">
+      <div style="font-family:var(--font-display);font-weight:700;font-size:15px" id="tl-title">Customer Timeline</div>
+      <button onclick="closeTL()" class="btn btn-ghost" style="padding:5px 10px">✕</button>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:18px 22px">
+      <div id="tl-chart-wrap" style="position:relative;height:160px;margin-bottom:16px">
+        <canvas id="tl-chart"></canvas>
+      </div>
+      <div id="tl-rows"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let tlChart;
+
+async function showTimeline(custId) {
+  const modal = document.getElementById('tl-modal');
+  modal.style.display = 'flex';
+  document.getElementById('tl-title').textContent = `Timeline: ${custId}`;
+  document.getElementById('tl-rows').innerHTML = `<div style="color:var(--text-3);font-family:var(--font-mono);text-align:center;padding:20px">Loading…</div>`;
+
+  try {
+    const data = await fetch(`/api/timeline/${custId}`).then(r=>r.json());
+    renderTimeline(data);
+  } catch(e) {
+    document.getElementById('tl-rows').innerHTML = `<div style="color:var(--red);font-family:var(--font-mono);text-align:center;padding:20px">Error loading timeline</div>`;
+  }
+}
+
+function renderTimeline(txns) {
+  // Chart
+  const labels  = txns.map(t => t.timestamp.slice(5,16));
+  const scores  = txns.map(t => t.risk_score);
+  const amounts = txns.map(t => t.amount);
+
+  if (tlChart) tlChart.destroy();
+  tlChart = new Chart(document.getElementById('tl-chart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label:'Risk Score', data:scores, borderColor:'#ff3b5c', backgroundColor:'rgba(255,59,92,0.06)', fill:true, tension:0.4, yAxisID:'y', pointRadius:4,
+          pointBackgroundColor: scores.map(s => s>=70?'#ff1a3c':s>=55?'#ff8c00':s>=35?'#f0c040':'#00e676'), pointBorderWidth:0 },
+        { label:'Amount ($)', data:amounts, borderColor:'rgba(0,212,255,0.5)', borderDash:[4,4], fill:false, tension:0.4, yAxisID:'y2', pointRadius:2 }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index', intersect:false},
+      plugins:{ legend:{position:'top', labels:{boxWidth:8, padding:12}}, tooltip:{backgroundColor:'rgba(7,10,20,0.95)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:10} },
+      scales: {
+        x: { grid:{display:false}, ticks:{maxTicksLimit:8} },
+        y:  { grid:{color:'rgba(255,255,255,0.04)'}, min:0, max:100, position:'left', title:{display:true,text:'Risk %',font:{size:9}} },
+        y2: { grid:{display:false}, position:'right', title:{display:true,text:'Amount',font:{size:9}} }
+      }
+    }
+  });
+
+  // Rows
+  const container = document.getElementById('tl-rows');
+  if (!txns.length) { container.innerHTML = '<div style="color:var(--text-3);font-family:var(--font-mono);text-align:center;padding:20px">No transactions</div>'; return; }
+  container.innerHTML = txns.slice().reverse().map(t => {
+    const c = t.risk_score>=70?'var(--risk-critical)':t.risk_score>=55?'var(--risk-high)':t.risk_score>=35?'var(--risk-medium)':'var(--risk-low)';
+    return `
+      <div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.03)">
+        <div style="width:8px;height:8px;border-radius:50%;background:${c};flex-shrink:0;box-shadow:0 0 6px ${c}"></div>
+        <span style="font-family:var(--font-mono);font-size:9.5px;color:var(--text-3);width:100px;flex-shrink:0">${t.timestamp.slice(5)}</span>
+        <span style="font-family:var(--font-mono);font-size:10px;color:var(--cyan);width:88px;flex-shrink:0">${t.id}</span>
+        <span style="font-size:11.5px;color:var(--text-1);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${t.merchant}</span>
+        <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-0);width:62px;text-align:right">$${parseInt(t.amount)}</span>
+        <span style="font-family:var(--font-mono);font-size:10.5px;color:${c};width:36px;text-align:right">${t.risk_score}</span>
+        <span class="badge ${t.is_fraud?'badge-fraud':'badge-legit'}" style="font-size:8px">${t.status}</span>
+      </div>`;
+  }).join('');
+}
+
+function closeTL() {
+  document.getElementById('tl-modal').style.display = 'none';
+  if (tlChart) { tlChart.destroy(); tlChart = null; }
+}
+
+document.getElementById('tl-modal').addEventListener('click', (e) => {
+  if (e.target === document.getElementById('tl-modal')) closeTL();
+});
+</script>
+{% endblock %}

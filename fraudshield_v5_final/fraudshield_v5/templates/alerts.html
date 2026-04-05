@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block page_title %}Alert Center{% endblock %}
+{% block breadcrumb %}/ alerts · live workflow{% endblock %}
+
+{% block extra_head %}
+<style>
+.filter-tabs { display:flex; gap:7px; margin-bottom:14px; flex-wrap:wrap; }
+.ftab {
+  padding:6px 15px; border-radius:20px;
+  font-family:var(--font-mono); font-size:9.5px;
+  letter-spacing:1px; text-transform:uppercase;
+  border:1px solid var(--border-dim); background:var(--bg-3);
+  color:var(--text-2); cursor:pointer; transition:all 0.15s; user-select:none;
+}
+.ftab:hover { background:var(--bg-4); color:var(--text-0); }
+.ftab.active-all      { border-color:var(--cyan);  color:var(--cyan);  background:var(--cyan-dim); }
+.ftab.active-Critical { border-color:var(--red);   color:var(--red);   background:var(--red-dim); }
+.ftab.active-High     { border-color:var(--amber); color:var(--amber); background:var(--amber-dim); }
+.ftab.active-Medium   { border-color:var(--purple);color:var(--purple);background:var(--purple-dim); }
+
+.ws-pill {
+  font-family:var(--font-mono); font-size:9px; padding:2px 8px;
+  border-radius:3px; display:inline-block;
+}
+.ws-PENDING      { background:rgba(255,176,32,0.12); color:var(--amber); }
+.ws-INVESTIGATING{ background:rgba(0,212,255,0.10);  color:var(--cyan); }
+.ws-RESOLVED     { background:rgba(0,230,118,0.10);  color:var(--green); }
+
+.action-cluster { display:flex; gap:5px; }
+.act-btn {
+  padding:3px 8px; border-radius:4px;
+  font-family:var(--font-mono); font-size:8.5px; font-weight:600;
+  border:1px solid var(--border-dim); background:var(--bg-3);
+  color:var(--text-2); cursor:pointer; transition:all 0.15s; white-space:nowrap;
+}
+.act-btn:hover { background:var(--bg-4); color:var(--text-0); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="kpi-grid mb-6">
+  <div class="kpi-card" style="--accent:var(--cyan)">
+    <div class="kpi-icon">⚡</div>
+    <div class="kpi-label">Total Alerts</div>
+    <div class="kpi-value">{{ kpi.total }}</div>
+    <div class="kpi-meta">Active in system</div>
+  </div>
+  <div class="kpi-card" style="--accent:var(--risk-critical)">
+    <div class="kpi-icon">🚨</div>
+    <div class="kpi-label">Critical (≥80)</div>
+    <div class="kpi-value" style="color:var(--risk-critical)">{{ kpi.critical }}</div>
+    <div class="kpi-meta">Immediate action needed</div>
+  </div>
+  <div class="kpi-card" style="--accent:var(--amber)">
+    <div class="kpi-icon">⏳</div>
+    <div class="kpi-label">Pending Review</div>
+    <div class="kpi-value text-amber">{{ kpi.pending }}</div>
+    <div class="kpi-meta">Unresolved</div>
+  </div>
+  <div class="kpi-card" style="--accent:var(--green)">
+    <div class="kpi-icon">◎</div>
+    <div class="kpi-label">Avg Risk Score</div>
+    <div class="kpi-value text-green">{{ kpi.avg_risk }}</div>
+    <div class="kpi-meta">Across all alerts</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title"><span class="dot" style="background:var(--red);box-shadow:0 0 6px var(--red)"></span>Live Alert Queue</div>
+    <div style="font-family:var(--font-mono);font-size:9px;color:var(--text-3)">{{ alerts|length }} alerts · auto-refreshes</div>
+  </div>
+  <div class="card-body">
+    <div class="filter-tabs">
+      <span class="ftab active-all" id="ft-All"      onclick="filterAlerts(this,'All')">All</span>
+      <span class="ftab" id="ft-Critical"             onclick="filterAlerts(this,'Critical')">🔴 Critical</span>
+      <span class="ftab" id="ft-High"                 onclick="filterAlerts(this,'High')">🟡 High</span>
+      <span class="ftab" id="ft-Medium"               onclick="filterAlerts(this,'Medium')">🟣 Medium</span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Priority</th><th>ID</th><th>Customer</th><th>Merchant</th>
+            <th>Amount</th><th>Risk Score</th><th>Band</th>
+            <th>Workflow</th><th>Time</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="alert-tbody">
+          {% for alert in alerts %}
+          {% set t = alert.txn %}
+          <tr data-priority="{{ alert.priority }}" class="{{ 'style=background:rgba(255,26,60,0.025)' if alert.priority=='Critical' else '' }}">
+            <td>
+              <span class="badge {{ 'badge-critical' if alert.priority=='Critical' else 'badge-high' if alert.priority=='High' else 'badge-medium' }}">
+                {{ alert.priority }}
+              </span>
+            </td>
+            <td><span class="mono text-cyan" style="font-size:10px">{{ t.id }}</span></td>
+            <td><span class="mono" style="font-size:10.5px">{{ t.customer_id }}</span></td>
+            <td style="max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px">{{ t.merchant }}</td>
+            <td><span class="mono">${{ t.amount|int }}</span></td>
+            <td>
+              <div class="risk-bar-wrap">
+                <div class="risk-bar-track">
+                  <div class="risk-bar-fill" style="width:{{t.risk_score}}%;background:{{ 'var(--risk-critical)' if t.risk_score>=70 else 'var(--risk-high)' }}"></div>
+                </div>
+                <span class="risk-val" style="color:{{ 'var(--risk-critical)' if t.risk_score>=70 else 'var(--risk-high)' }}">{{t.risk_score}}</span>
+              </div>
+            </td>
+            <td><span class="badge band-{{ t.get('risk_band','HIGH') }}">{{ t.get('risk_band','HIGH') }}</span></td>
+            <td>
+              <span class="ws-pill ws-{{ alert.workflow_status }}" id="ws-{{ t.id }}">{{ alert.workflow_status }}</span>
+            </td>
+            <td><span class="mono" style="font-size:9.5px;color:var(--text-2)">{{ t.timestamp[5:16] }}</span></td>
+            <td>
+              <div class="action-cluster">
+                <a href="{{ url_for('analysis', txn_id=t.id) }}" class="act-btn" style="color:var(--cyan)">SHAP</a>
+                <button class="act-btn" onclick="setStatus('{{t.id}}','INVESTIGATING')">Investigate</button>
+                <button class="act-btn" onclick="setStatus('{{t.id}}','RESOLVED')" style="color:var(--green)">Resolve</button>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="10" style="text-align:center;color:var(--text-3);padding:40px;font-family:var(--font-mono);font-size:12px">No active alerts ✓</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function filterAlerts(tab, priority) {
+  document.querySelectorAll('.ftab').forEach(t => { t.className='ftab'; });
+  tab.classList.add(`active-${priority}`);
+  document.querySelectorAll('#alert-tbody tr[data-priority]').forEach(row => {
+    row.style.display = (priority==='All' || row.dataset.priority===priority) ? '' : 'none';
+  });
+}
+
+async function setStatus(id, status) {
+  try {
+    const r = await fetch(`/api/alerts/${id}/status`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({status})
+    });
+    const d = await r.json();
+    if (d.success) {
+      const el = document.getElementById(`ws-${id}`);
+      if (el) { el.textContent=status; el.className=`ws-pill ws-${status}`; }
+      showToast(`${id} → ${status}`, 'success');
+    }
+  } catch(e) { showToast('Update failed','info'); }
+}
+</script>
+{% endblock %}

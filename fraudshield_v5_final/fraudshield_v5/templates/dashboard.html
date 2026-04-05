@@ -1,0 +1,394 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Live Intelligence Dashboard{% endblock %}
+{% block breadcrumb %}/ overview · real-time{% endblock %}
+
+{% block extra_head %}
+<style>
+.chart-h-180 { position:relative; height:180px; }
+.chart-h-200 { position:relative; height:200px; }
+.chart-h-220 { position:relative; height:220px; }
+
+/* Feed */
+.feed-wrap { max-height:380px; overflow-y:auto; }
+.feed-row {
+  display:flex; align-items:center; gap:10px;
+  padding:9px 0; border-bottom:1px solid rgba(255,255,255,0.03);
+  animation:feed-in 0.35s ease; font-size:12px;
+}
+@keyframes feed-in {
+  from { opacity:0; transform:translateX(-8px); }
+  to   { opacity:1; transform:translateX(0); }
+}
+.feed-time   { font-family:var(--font-mono); font-size:9.5px; color:var(--text-3); width:46px; flex-shrink:0; }
+.feed-id     { font-family:var(--font-mono); font-size:9.5px; color:var(--cyan); width:88px; flex-shrink:0; }
+.feed-merch  { color:var(--text-1); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11.5px; }
+.feed-amt    { font-family:var(--font-mono); font-size:11px; color:var(--text-0); width:62px; text-align:right; }
+
+/* Band bar */
+.band-bar-row { display:flex; align-items:center; gap:10px; padding:6px 0; }
+.band-label { font-family:var(--font-mono); font-size:10px; width:72px; flex-shrink:0; }
+.band-track { flex:1; height:7px; background:var(--bg-5); border-radius:4px; overflow:hidden; }
+.band-fill  { height:100%; border-radius:4px; transition:width 1s cubic-bezier(0.22,1,0.36,1); }
+.band-count { font-family:var(--font-mono); font-size:10px; width:32px; text-align:right; flex-shrink:0; }
+
+/* Live dot indicator */
+.new-row { animation:highlight-row 3s ease; }
+@keyframes highlight-row {
+  0%   { background:rgba(0,212,255,0.08); }
+  100% { background:transparent; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- KPI Cards -->
+<div class="kpi-grid mb-6">
+  <div class="kpi-card" style="--accent:var(--cyan)">
+    <div class="kpi-icon">◈</div>
+    <div class="kpi-label">Total Transactions</div>
+    <div class="kpi-value" id="kpi-total">{{ stats.total }}</div>
+    <div class="kpi-meta">All-time processed</div>
+  </div>
+  <div class="kpi-card" style="--accent:var(--risk-critical)">
+    <div class="kpi-icon">🚨</div>
+    <div class="kpi-label">Fraud Detected</div>
+    <div class="kpi-value" id="kpi-fraud" style="color:var(--risk-critical)">{{ stats.fraud }}</div>
+    <div class="kpi-meta">{{ stats.critical }} critical · blocked</div>
+  </div>
+  <div class="kpi-card" style="--accent:var(--risk-low)">
+    <div class="kpi-icon">✓</div>
+    <div class="kpi-label">Legitimate</div>
+    <div class="kpi-value" id="kpi-legit" style="color:var(--risk-low)">{{ stats.legit }}</div>
+    <div class="kpi-meta">Approved</div>
+  </div>
+  <div class="kpi-card" style="--accent:var(--risk-medium)">
+    <div class="kpi-icon">⚠</div>
+    <div class="kpi-label">Fraud Rate</div>
+    <div class="kpi-value" id="kpi-rate" style="color:var(--risk-medium)">{{ stats.fraud_rate }}%</div>
+    <div class="kpi-meta">Avg risk: {{ stats.avg_risk }}</div>
+  </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="grid-2 mb-6">
+  <!-- Trend -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><span class="dot"></span>14-Day Trend</div>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-ghost" style="padding:3px 9px;font-size:10px" onclick="setTrendRange(7)" id="r7">7D</button>
+        <button class="btn btn-ghost" style="padding:3px 9px;font-size:10px;border-color:var(--cyan);color:var(--cyan)" onclick="setTrendRange(14)" id="r14">14D</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="chart-h-200"><canvas id="trendChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Distribution + Gauge -->
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="dot" style="background:var(--red);box-shadow:0 0 6px var(--red)"></span>Split</div>
+      </div>
+      <div class="card-body" style="display:flex;align-items:center;justify-content:center;height:140px">
+        <div class="chart-h-180" style="width:100%"><canvas id="donutChart"></canvas></div>
+      </div>
+    </div>
+    <!-- Risk band distribution -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="dot" style="background:var(--amber);box-shadow:0 0 6px var(--amber)"></span>Risk Bands</div>
+      </div>
+      <div class="card-body">
+        <div id="band-bars">
+          {% for band, color in [('CRITICAL','var(--risk-critical)'),('HIGH','var(--risk-high)'),('MEDIUM','var(--risk-medium)'),('LOW','var(--risk-low)')] %}
+          <div class="band-bar-row">
+            <span class="band-label" style="color:{{color}}">{{band}}</span>
+            <div class="band-track">
+              <div class="band-fill" id="band-{{band}}" style="width:0%;background:{{color}}"></div>
+            </div>
+            <span class="band-count" id="band-cnt-{{band}}" style="color:{{color}}">—</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="grid-2 mb-6">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><span class="dot" style="background:var(--purple);box-shadow:0 0 6px var(--purple)"></span>Hourly Fraud Heatmap</div>
+    </div>
+    <div class="card-body">
+      <div class="chart-h-180"><canvas id="hourlyChart"></canvas></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><span class="dot"></span>Category Fraud Breakdown</div>
+    </div>
+    <div class="card-body">
+      <div class="chart-h-180"><canvas id="catChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Row: Risk histogram + Live feed -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><span class="dot" style="background:var(--cyan);box-shadow:0 0 6px var(--cyan)"></span>Risk Score Distribution</div>
+    </div>
+    <div class="card-body">
+      <div class="chart-h-180"><canvas id="riskHistChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <div class="pulse-dot"></div> Live Feed
+      </div>
+      <span id="feed-count" style="font-family:var(--font-mono);font-size:9px;color:var(--text-3)">—</span>
+    </div>
+    <div class="card-body" style="padding:0 18px 12px">
+      <div class="feed-wrap" id="live-feed">
+        {% for t in recent %}
+        <div class="feed-row">
+          <span class="feed-time">{{ t.timestamp[11:16] }}</span>
+          <span class="feed-id">{{ t.id }}</span>
+          <span class="feed-merch">{{ t.merchant }}</span>
+          <span class="feed-amt">${{ t.amount|int }}</span>
+          <div class="risk-bar-wrap" style="width:100px">
+            <div class="risk-bar-track">
+              <div class="risk-bar-fill" style="width:{{t.risk_score}}%;background:{{ 'var(--risk-critical)' if t.risk_score>=70 else ('var(--risk-high)' if t.risk_score>=55 else ('var(--risk-medium)' if t.risk_score>=35 else 'var(--risk-low)')) }}"></div>
+            </div>
+            <span class="risk-val" style="color:{{ 'var(--risk-critical)' if t.risk_score>=70 else ('var(--risk-high)' if t.risk_score>=55 else ('var(--risk-medium)' if t.risk_score>=35 else 'var(--risk-low)')) }}">{{t.risk_score}}</span>
+          </div>
+          <span class="badge {{ 'badge-fraud' if t.is_fraud else 'badge-legit' }}" style="font-size:8px">{{t.status}}</span>
+          <a href="{{ url_for('analysis', txn_id=t.id) }}" class="btn btn-ghost" style="padding:3px 7px;font-size:10px">→</a>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let trendData = {}, trendRange = 14;
+let trendChart, donutChart, hourlyChart, catChart, riskHistChart;
+
+async function loadDashboard() {
+  const d = await fetch('/api/stats').then(r=>r.json());
+  trendData = d;
+
+  // KPI
+  ['total','fraud','legit'].forEach(k => {
+    const el = document.getElementById(`kpi-${k}`);
+    if (el) animateCount(el, d[k]);
+  });
+  const rateEl = document.getElementById('kpi-rate');
+  if (rateEl) { animateCount(rateEl, d.rate, 800, 1); rateEl.textContent += '%'; }
+
+  // Band bars
+  const maxBand = Math.max(...Object.values(d.bands||{}), 1);
+  ['CRITICAL','HIGH','MEDIUM','LOW'].forEach(b => {
+    const val = (d.bands||{})[b] || 0;
+    const fill = document.getElementById(`band-${b}`);
+    const cnt  = document.getElementById(`band-cnt-${b}`);
+    if (fill) setTimeout(() => fill.style.width = (val/maxBand*100)+'%', 300);
+    if (cnt)  cnt.textContent = val;
+  });
+
+  renderTrend(d);
+  renderDonut(d);
+  renderHourly(d);
+  renderCat(d);
+  renderRiskHist(d);
+}
+
+function renderTrend(d) {
+  const allDays = Object.keys(d.trend||{}).sort();
+  const days    = allDays.slice(-trendRange);
+  const labels  = days.map(k => k.slice(5));
+  const fraudPts = days.map(k => d.trend[k]?.fraud||0);
+  const legitPts = days.map(k => d.trend[k]?.legit||0);
+
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label:'Fraud', data:fraudPts, borderColor:'#ff3b5c', backgroundColor:'rgba(255,59,92,0.07)',
+          fill:true, tension:0.45, pointRadius:3, pointBackgroundColor:'#ff3b5c', borderWidth:2 },
+        { label:'Legit', data:legitPts, borderColor:'#00d4ff', backgroundColor:'rgba(0,212,255,0.05)',
+          fill:true, tension:0.45, pointRadius:3, pointBackgroundColor:'#00d4ff', borderWidth:2 }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      interaction: { mode:'index', intersect:false },
+      plugins: {
+        legend: { position:'top', labels:{ boxWidth:10, padding:14 } },
+        tooltip: {
+          backgroundColor:'rgba(7,10,20,0.95)',
+          borderColor:'rgba(0,212,255,0.2)', borderWidth:1,
+          padding:12, titleFont:{family:'Syne',weight:'bold'},
+          bodyFont:{family:'JetBrains Mono',size:11}
+        }
+      },
+      scales: {
+        x: { grid:{color:'rgba(255,255,255,0.035)'} },
+        y: { grid:{color:'rgba(255,255,255,0.035)'}, beginAtZero:true }
+      },
+      animation: { duration:800 }
+    }
+  });
+}
+
+function setTrendRange(n) {
+  trendRange = n;
+  ['r7','r14'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.style.borderColor=''; el.style.color=''; }
+  });
+  const active = document.getElementById(`r${n}`);
+  if (active) { active.style.borderColor='var(--cyan)'; active.style.color='var(--cyan)'; }
+  renderTrend(trendData);
+}
+
+function renderDonut(d) {
+  if (donutChart) donutChart.destroy();
+  donutChart = new Chart(document.getElementById('donutChart'), {
+    type:'doughnut',
+    data: {
+      labels:['Fraud','Legit'],
+      datasets:[{
+        data:[d.fraud, d.legit],
+        backgroundColor:['rgba(255,26,60,0.65)','rgba(0,212,255,0.45)'],
+        borderColor:['#ff1a3c','#00d4ff'], borderWidth:1, hoverOffset:8
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false, cutout:'72%',
+      plugins: {
+        legend:{position:'bottom', labels:{boxWidth:8, padding:10}},
+        tooltip:{backgroundColor:'rgba(7,10,20,0.95)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:10}
+      },
+      animation: { animateRotate:true, duration:1000 }
+    }
+  });
+}
+
+function renderHourly(d) {
+  const hourlyData = d.hourly || Array(24).fill(0);
+  const max = Math.max(...hourlyData, 1);
+  const colors = hourlyData.map(v => {
+    const r = v/max;
+    if (r > 0.7) return 'rgba(255,26,60,0.75)';
+    if (r > 0.4) return 'rgba(255,140,0,0.65)';
+    return 'rgba(180,77,255,0.5)';
+  });
+  if (hourlyChart) hourlyChart.destroy();
+  hourlyChart = new Chart(document.getElementById('hourlyChart'), {
+    type:'bar',
+    data: {
+      labels: Array.from({length:24},(_,i)=>`${i}h`),
+      datasets:[{ label:'Fraud Count', data:hourlyData, backgroundColor:colors, borderRadius:3, borderSkipped:false }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{backgroundColor:'rgba(7,10,20,0.95)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:10} },
+      scales:{ x:{grid:{display:false}}, y:{grid:{color:'rgba(255,255,255,0.03)'}, beginAtZero:true} },
+      animation:{ delay:(ctx)=>ctx.dataIndex*18 }
+    }
+  });
+}
+
+function renderCat(d) {
+  const cat = d.cat_stats || {};
+  const labels = Object.keys(cat);
+  const fraudData = labels.map(k => cat[k].fraud);
+  const legitData = labels.map(k => cat[k].total - cat[k].fraud);
+  if (catChart) catChart.destroy();
+  catChart = new Chart(document.getElementById('catChart'), {
+    type:'bar',
+    data: {
+      labels,
+      datasets:[
+        { label:'Fraud', data:fraudData, backgroundColor:'rgba(255,26,60,0.7)', borderRadius:4, borderSkipped:false },
+        { label:'Legit', data:legitData, backgroundColor:'rgba(0,212,255,0.35)', borderRadius:4, borderSkipped:false }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{position:'top', labels:{boxWidth:8,padding:12}},
+        tooltip:{backgroundColor:'rgba(7,10,20,0.95)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:10} },
+      scales:{
+        x:{grid:{display:false}, stacked:false},
+        y:{grid:{color:'rgba(255,255,255,0.03)'}, beginAtZero:true}
+      },
+      animation:{ delay:(ctx)=>ctx.dataIndex*40 }
+    }
+  });
+}
+
+function renderRiskHist(d) {
+  const bucketColors = (d.risk_hist||Array(10).fill(0)).map((_,i) =>
+    i>=8 ? 'rgba(255,26,60,0.8)' : i>=6 ? 'rgba(255,140,0,0.7)' : i>=4 ? 'rgba(240,192,64,0.65)' : 'rgba(0,212,255,0.5)'
+  );
+  if (riskHistChart) riskHistChart.destroy();
+  riskHistChart = new Chart(document.getElementById('riskHistChart'), {
+    type:'bar',
+    data: {
+      labels:['0-10','10-20','20-30','30-40','40-50','50-60','60-70','70-80','80-90','90-100'],
+      datasets:[{ label:'Transactions', data:d.risk_hist||Array(10).fill(0), backgroundColor:bucketColors, borderRadius:4, borderSkipped:false }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{backgroundColor:'rgba(7,10,20,0.95)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:10} },
+      scales:{ x:{grid:{display:false}}, y:{grid:{color:'rgba(255,255,255,0.03)'}, beginAtZero:true} },
+      animation:{ delay:(ctx)=>ctx.dataIndex*30 }
+    }
+  });
+}
+
+loadDashboard();
+setInterval(loadDashboard, 18000);
+
+// WebSocket live feed injection
+function onSocketTxn(data) {
+  const feed = document.getElementById('live-feed');
+  if (!feed) return;
+  const rc = riskColor(data.risk_score);
+  const row = document.createElement('div');
+  row.className = 'feed-row new-row';
+  row.innerHTML = `
+    <span class="feed-time">${data.timestamp?.slice(11,16)||'now'}</span>
+    <span class="feed-id">${data.id}</span>
+    <span class="feed-merch">${data.merchant}</span>
+    <span class="feed-amt">$${parseInt(data.amount)}</span>
+    <div class="risk-bar-wrap" style="width:100px">
+      <div class="risk-bar-track">
+        <div class="risk-bar-fill" style="width:${data.risk_score}%;background:${rc}"></div>
+      </div>
+      <span class="risk-val" style="color:${rc}">${data.risk_score}</span>
+    </div>
+    <span class="badge ${data.is_fraud?'badge-fraud':'badge-legit'}" style="font-size:8px">${data.is_fraud?'BLOCKED':'APPROVED'}</span>
+  `;
+  feed.insertBefore(row, feed.firstChild);
+  document.getElementById('feed-count').textContent = feed.children.length + ' txns';
+  if (feed.children.length > 20) feed.removeChild(feed.lastChild);
+}
+
+function onSimulate(d) { loadDashboard(); }
+</script>
+{% endblock %}

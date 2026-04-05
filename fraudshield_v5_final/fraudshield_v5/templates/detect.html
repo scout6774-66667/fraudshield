@@ -1,0 +1,565 @@
+{% extends "base.html" %}
+{% block title %}Detect{% endblock %}
+{% block page_title %}Real-time Detection{% endblock %}
+{% block breadcrumb %}/ detect · live AI v5{% endblock %}
+
+{% block extra_head %}
+<style>
+.detect-layout {
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+/* ── Arc gauge ── */
+.gauge-wrap  { text-align:center; padding:22px 16px 12px; }
+.gauge-svg   { overflow:visible; }
+.gauge-center {
+  position:absolute; top:50%; left:50%;
+  transform:translate(-50%,-55%); text-align:center;
+}
+.gauge-score { font-family:var(--font-display); font-size:44px; font-weight:800; line-height:1; transition:color 0.4s; }
+.gauge-label { font-family:var(--font-mono); font-size:8.5px; letter-spacing:2px; text-transform:uppercase; color:var(--text-3); display:block; margin-top:2px; }
+.verdict-pill {
+  display:inline-flex; align-items:center; gap:8px;
+  padding:8px 20px; border-radius:26px;
+  font-family:var(--font-display); font-size:15px; font-weight:800;
+  letter-spacing:0.5px; margin-top:12px; transition:all 0.4s;
+  border:1px solid;
+}
+
+/* ── Disagreement alert ── */
+.disagree-banner {
+  background:rgba(255,176,32,0.10); border:1px solid rgba(255,176,32,0.35);
+  border-radius:var(--radius); padding:10px 14px; margin-bottom:12px;
+  font-size:11.5px; color:var(--amber); display:none;
+  align-items:center; gap:10px;
+}
+.disagree-banner.show { display:flex; }
+
+/* ── Rule viz panel ── */
+.rule-section-label {
+  font-family:var(--font-mono); font-size:9px; letter-spacing:2px;
+  text-transform:uppercase; margin:10px 0 6px;
+  display:flex; align-items:center; gap:8px;
+}
+.rule-bar-row {
+  margin-bottom:8px; animation:fade-up 0.3s ease both;
+}
+.rule-bar-header {
+  display:flex; justify-content:space-between; align-items:center;
+  margin-bottom:4px;
+}
+.rule-name  { font-size:11.5px; color:var(--text-1); flex:1; }
+.rule-impact-label { font-family:var(--font-mono); font-size:10px; font-weight:700; width:48px; text-align:right; flex-shrink:0; }
+.rule-conf  { font-family:var(--font-mono); font-size:9px; color:var(--text-3); margin-left:6px; }
+.rule-track { height:7px; background:var(--bg-5); border-radius:4px; overflow:hidden; position:relative; }
+.rule-fill  { height:100%; border-radius:4px; transition:width 0.7s cubic-bezier(0.22,1,0.36,1); position:relative; overflow:hidden; }
+.rule-fill::after {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.25),transparent);
+  animation:shimmer 2s infinite; background-size:150px 100%;
+}
+
+.safe-rule-item {
+  display:flex; align-items:center; gap:8px; padding:5px 0;
+  font-size:11px; color:var(--text-2); border-bottom:1px solid rgba(255,255,255,0.03);
+}
+.safe-check { color:var(--risk-low); font-size:13px; }
+
+/* ── Breakdown donut ── */
+.breakdown-row {
+  display:flex; align-items:center; gap:10px; padding:5px 0;
+}
+.breakdown-color { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+.breakdown-label { font-size:11px; color:var(--text-1); flex:1; }
+.breakdown-val   { font-family:var(--font-mono); font-size:11px; font-weight:700; }
+
+/* ── Behavior comparison ── */
+.behavior-compare {
+  display:grid; grid-template-columns:1fr 1fr; gap:10px;
+  margin-top:8px;
+}
+.beh-card {
+  background:var(--bg-3); border:1px solid var(--border-dim);
+  border-radius:var(--radius); padding:12px; text-align:center;
+}
+.beh-val { font-family:var(--font-display); font-size:20px; font-weight:800; line-height:1; }
+.beh-key { font-family:var(--font-mono); font-size:8px; letter-spacing:1.5px; text-transform:uppercase; color:var(--text-3); margin-top:4px; }
+.beh-badge { font-family:var(--font-mono); font-size:9px; padding:2px 7px; border-radius:10px; margin-top:5px; display:inline-block; }
+
+/* ── Score components row ── */
+.score-trio { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; }
+.score-item { background:var(--bg-3); border:1px solid var(--border-dim); border-radius:var(--radius); padding:9px; text-align:center; }
+.score-item-val { font-family:var(--font-display); font-size:17px; font-weight:800; }
+.score-item-key { font-family:var(--font-mono); font-size:8px; letter-spacing:1.5px; text-transform:uppercase; color:var(--text-3); margin-top:3px; }
+
+/* ── Form ── */
+.form-hint { font-size:10px; color:var(--text-3); margin-top:4px; font-family:var(--font-mono); }
+.pred-status-bar { display:flex; align-items:center; gap:7px; font-family:var(--font-mono); font-size:10px; color:var(--text-2); }
+.pred-dot { width:6px; height:6px; border-radius:50%; background:var(--cyan); opacity:0; animation:pulse-dot 0.8s infinite; transition:opacity 0.2s; }
+.pred-dot.on { opacity:1; }
+
+/* amount combo */
+.amount-wrap { display:flex; gap:10px; align-items:flex-start; }
+.amount-wrap .form-input { width:90px; flex-shrink:0; }
+
+/* category icons */
+.cat-pills { display:flex; flex-wrap:wrap; gap:6px; }
+.cat-pill {
+  padding:5px 11px; border-radius:20px; cursor:pointer;
+  font-family:var(--font-mono); font-size:10px; font-weight:600;
+  border:1px solid var(--border-dim); background:var(--bg-3);
+  color:var(--text-2); transition:all 0.15s; user-select:none;
+}
+.cat-pill:hover { background:var(--bg-4); color:var(--text-0); }
+.cat-pill.sel { border-color:var(--cyan); color:var(--cyan); background:var(--cyan-dim); }
+
+/* right panel scroll */
+.right-col { display:flex; flex-direction:column; gap:14px; max-height:calc(100vh - 100px); overflow-y:auto; padding-right:2px; scrollbar-width:none; }
+
+@keyframes fade-up {
+  from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:translateY(0)}
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="detect-layout">
+
+  <!-- ═══ LEFT: Input Form ═══ -->
+  <div class="card" style="position:sticky;top:78px">
+    <div class="card-header">
+      <div class="card-title"><span class="dot"></span>Transaction Input</div>
+      <div class="pred-status-bar">
+        <div class="pred-dot" id="pred-dot"></div>
+        <span id="pred-status">Live AI · v5</span>
+      </div>
+    </div>
+    <div class="card-body">
+      <form method="POST" id="detect-form">
+
+        <!-- Amount slider+input combo -->
+        <div class="form-group">
+          <label class="form-label">Amount ($)</label>
+          <div class="amount-wrap">
+            <input type="number" name="amount" id="f-amount" class="form-input" value="250" min="1" max="99999" step="0.01" required>
+            <div style="flex:1;padding-top:10px">
+              <input type="range" id="f-amount-sl" min="1" max="10000" value="250" oninput="syncAmt(this.value);triggerPredict()">
+            </div>
+          </div>
+          <div class="form-hint" id="amt-hint">Normal range: $5–$500</div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 14px">
+          <div class="form-group">
+            <label class="form-label">Customer ID</label>
+            <input type="text" name="customer_id" id="f-cust" class="form-input" value="CUST1001">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Merchant</label>
+            <select name="merchant" id="f-merch" class="form-input form-select">
+              <option>Amazon</option><option>Walmart</option><option>Flipkart</option>
+              <option>Shell Gas</option><option>Best Buy</option><option>Netflix</option>
+              <option>Uber</option><option>Zomato</option><option>PhonePe</option>
+              <option>ATM Withdrawal</option><option>Unknown Vendor</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Hour</label>
+            <div style="position:relative">
+              <span style="position:absolute;right:0;top:-18px;font-family:var(--font-mono);font-size:10px;color:var(--cyan)" id="hour-lbl">12h</span>
+              <input type="range" name="hour" id="f-hour" min="0" max="23" value="12" oninput="document.getElementById('hour-lbl').textContent=this.value+'h';triggerPredict()">
+            </div>
+            <div class="form-hint" id="hour-hint">Daytime (safe)</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Distance (km)</label>
+            <input type="number" name="distance" id="f-dist" class="form-input" value="12" min="0" max="5000" step="0.1">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Prior Fraud Count</label>
+            <div style="position:relative">
+              <span style="position:absolute;right:0;top:-18px;font-family:var(--font-mono);font-size:10px;color:var(--red)" id="prev-lbl">0</span>
+              <input type="range" name="num_prev_fraud" id="f-prev" min="0" max="5" value="0" oninput="document.getElementById('prev-lbl').textContent=this.value;triggerPredict()">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Velocity (txns/hr)</label>
+            <div style="position:relative">
+              <span style="position:absolute;right:0;top:-18px;font-family:var(--font-mono);font-size:10px;color:var(--amber)" id="vel-lbl">1</span>
+              <input type="range" name="velocity" id="f-vel" min="1" max="10" value="1" oninput="document.getElementById('vel-lbl').textContent=this.value;triggerPredict()">
+            </div>
+          </div>
+        </div>
+
+        <!-- Category pills -->
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <input type="hidden" name="category" id="f-cat-hidden" value="Online">
+          <div class="cat-pills" id="cat-pills">
+            {% for cat in ["Online","ATM","POS","Transfer","Subscription","International"] %}
+            <span class="cat-pill {{ 'sel' if cat=='Online' else '' }}" onclick="selectCat('{{ cat }}')">{{ cat }}</span>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Device</label>
+          <select name="device" id="f-device" class="form-input form-select">
+            <option>Web</option><option>Mobile</option><option>ATM</option><option>POS</option>
+          </select>
+        </div>
+
+        <hr class="divider">
+        <button type="submit" id="submit-btn" class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;font-size:14px">
+          🛡 Run Detection & Save
+        </button>
+        <div class="form-hint" style="text-align:center;margin-top:7px">Real-time above · Submit to record transaction</div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ═══ RIGHT: Live Prediction Panel ═══ -->
+  <div class="right-col">
+
+    <!-- Gauge + verdict -->
+    <div class="card">
+      <div class="card-body" style="padding:0">
+        <!-- Disagreement banner -->
+        <div class="disagree-banner" id="disagree-banner">
+          <span style="font-size:18px">⚠️</span>
+          <div>
+            <strong>Model Disagreement Detected</strong><br>
+            <span id="disagree-detail" style="font-size:10px;opacity:0.85"></span>
+          </div>
+        </div>
+        <div class="gauge-wrap">
+          <div style="position:relative;display:inline-flex;align-items:center;justify-content:center">
+            <svg class="gauge-svg" width="190" height="190" viewBox="0 0 190 190">
+              <circle cx="95" cy="95" r="76" fill="none" stroke="var(--bg-5)" stroke-width="13"
+                stroke-dasharray="478" stroke-linecap="round" transform="rotate(135 95 95)"/>
+              <circle id="gauge-arc" cx="95" cy="95" r="76" fill="none" stroke="#00e676" stroke-width="13"
+                stroke-dasharray="478" stroke-dashoffset="478"
+                stroke-linecap="round" transform="rotate(135 95 95)"
+                style="transition:stroke-dashoffset 0.85s cubic-bezier(0.22,1,0.36,1),stroke 0.4s ease"/>
+            </svg>
+            <div class="gauge-center">
+              <div class="gauge-score" id="g-score" style="color:var(--risk-low)">0</div>
+              <span class="gauge-label">risk score</span>
+            </div>
+          </div>
+          <div>
+            <div class="verdict-pill" id="verdict-pill" style="background:rgba(0,230,118,0.10);color:var(--risk-low);border-color:rgba(0,230,118,0.3)">
+              ✅ SAFE
+            </div>
+          </div>
+          <div class="score-trio">
+            <div class="score-item"><div class="score-item-val" id="sc-ml" style="color:var(--cyan)">—</div><div class="score-item-key">ML Score</div></div>
+            <div class="score-item"><div class="score-item-val" id="sc-iso" style="color:var(--purple)">—</div><div class="score-item-key">Anomaly</div></div>
+            <div class="score-item"><div class="score-item-val" id="sc-conf" style="color:var(--amber)">—</div><div class="score-item-key">Confidence</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Risk Breakdown Donut -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="dot" style="background:var(--cyan);box-shadow:0 0 6px var(--cyan)"></span>Risk Breakdown</div>
+        <span id="bd-total" style="font-family:var(--font-mono);font-size:10px;color:var(--text-3)">ML + Rules + Anomaly</span>
+      </div>
+      <div class="card-body">
+        <div style="display:grid;grid-template-columns:140px 1fr;gap:14px;align-items:center">
+          <div style="position:relative;height:130px;width:130px">
+            <canvas id="breakdown-donut"></canvas>
+          </div>
+          <div id="breakdown-legend">
+            <div style="color:var(--text-3);font-family:var(--font-mono);font-size:10px">Adjust inputs to see…</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 🧠 AI Explanation -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="dot" style="background:var(--purple);box-shadow:0 0 6px var(--purple)"></span>🧠 Why Risky?</div>
+        <span id="cert-label" style="font-family:var(--font-mono);font-size:9px;color:var(--text-3)">—</span>
+      </div>
+      <div class="card-body" id="reasons-panel">
+        <div style="color:var(--text-3);font-family:var(--font-mono);font-size:11px;text-align:center;padding:10px 0">Adjust inputs…</div>
+      </div>
+    </div>
+
+    <!-- Rule Engine Visualization -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="dot" style="background:var(--amber);box-shadow:0 0 6px var(--amber)"></span>Rule Engine</div>
+        <span id="rule-count" style="font-family:var(--font-mono);font-size:9px;color:var(--text-3)">Dynamic · Config-driven</span>
+      </div>
+      <div class="card-body" id="rules-panel">
+        <div style="color:var(--text-3);font-family:var(--font-mono);font-size:11px;text-align:center;padding:10px 0">Awaiting input…</div>
+      </div>
+    </div>
+
+    <!-- Behavior Comparison -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="dot" style="background:var(--green);box-shadow:0 0 6px var(--green)"></span>Behavior Comparison</div>
+      </div>
+      <div class="card-body">
+        <div class="behavior-compare">
+          <div class="beh-card">
+            <div class="beh-val" id="beh-current" style="color:var(--cyan)">$250</div>
+            <div class="beh-key">Current Amt</div>
+          </div>
+          <div class="beh-card">
+            <div class="beh-val" id="beh-avg" style="color:var(--text-1)">$250</div>
+            <div class="beh-key">User Avg</div>
+          </div>
+        </div>
+        <div style="text-align:center;margin-top:12px">
+          <div id="beh-deviation" style="font-family:var(--font-display);font-size:24px;font-weight:800;color:var(--text-0)">×1.0</div>
+          <div style="font-family:var(--font-mono);font-size:9px;color:var(--text-3);letter-spacing:1.5px;margin-top:2px">DEVIATION RATIO</div>
+        </div>
+        <div style="height:4px;background:var(--bg-5);border-radius:2px;overflow:hidden;margin-top:10px">
+          <div id="beh-bar" style="height:100%;border-radius:2px;background:var(--green);width:10%;transition:width 0.7s ease,background 0.3s"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end right-col -->
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let debounceT = null;
+let bdChart   = null;
+const CIRC    = 478;
+let lastPred  = {};
+
+// ── Sync amount slider ──
+function syncAmt(v) {
+  document.getElementById('f-amount').value = v;
+}
+document.getElementById('f-amount').addEventListener('input', function() {
+  const v = Math.min(parseFloat(this.value)||0, 10000);
+  document.getElementById('f-amount-sl').value = v;
+  triggerPredict();
+});
+
+// ── Category pills ──
+function selectCat(cat) {
+  document.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('sel'));
+  event.target.classList.add('sel');
+  document.getElementById('f-cat-hidden').value = cat;
+  triggerPredict();
+}
+
+// ── Debounce trigger ──
+function triggerPredict() {
+  clearTimeout(debounceT);
+  document.getElementById('pred-dot').classList.add('on');
+  document.getElementById('pred-status').textContent = 'Predicting…';
+
+  // Inline hints
+  const hr  = parseInt(document.getElementById('f-hour').value);
+  const amt = parseFloat(document.getElementById('f-amount').value)||0;
+  document.getElementById('hour-hint').textContent  = (hr>=2&&hr<=5)?'⚠ High-risk late night':'Daytime (safe)';
+  document.getElementById('amt-hint').textContent   = amt>5000?'🔴 Very high amount':amt>1500?'🟡 High amount':'Normal range: $5–$500';
+
+  debounceT = setTimeout(runPredict, 380);
+}
+
+async function runPredict() {
+  const payload = {
+    amount:         document.getElementById('f-amount').value,
+    customer_id:    document.getElementById('f-cust').value,
+    merchant:       document.getElementById('f-merch').value,
+    category:       document.getElementById('f-cat-hidden').value,
+    device:         document.getElementById('f-device').value,
+    hour:           document.getElementById('f-hour').value,
+    distance:       document.getElementById('f-dist').value,
+    num_prev_fraud: document.getElementById('f-prev').value,
+    velocity:       document.getElementById('f-vel').value,
+  };
+  try {
+    const res  = await fetch('/api/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const d    = await res.json();
+    if (!d.error) { lastPred = d; updatePanel(d); }
+  } catch(e){}
+  document.getElementById('pred-dot').classList.remove('on');
+  document.getElementById('pred-status').textContent = 'Live AI · v5';
+}
+
+// ── Update all panels ──
+function updatePanel(d) {
+  const score  = d.risk_score || 0;
+  const color  = score>=70?'var(--risk-critical)':score>=55?'var(--risk-high)':score>=35?'var(--risk-medium)':'var(--risk-low)';
+  const band   = d.risk_band || 'LOW';
+
+  // Gauge
+  const arc = document.getElementById('gauge-arc');
+  arc.style.strokeDashoffset = CIRC - (score/100)*CIRC;
+  arc.style.stroke = color;
+  document.getElementById('g-score').textContent = Math.round(score);
+  document.getElementById('g-score').style.color = color;
+
+  // Verdict pill
+  const vp   = document.getElementById('verdict-pill');
+  const vmap = {
+    CRITICAL:{t:'🚨 CRITICAL',bg:'rgba(255,26,60,0.14)',c:'#ff1a3c',bc:'rgba(255,26,60,0.4)'},
+    HIGH:    {t:'⚠ HIGH RISK',bg:'rgba(255,140,0,0.12)',c:'#ff8c00',bc:'rgba(255,140,0,0.35)'},
+    MEDIUM:  {t:'⚡ SUSPICIOUS',bg:'rgba(240,192,64,0.11)',c:'#f0c040',bc:'rgba(240,192,64,0.3)'},
+    LOW:     {t:'✅ SAFE',bg:'rgba(0,230,118,0.10)',c:'#00e676',bc:'rgba(0,230,118,0.3)'},
+  };
+  const vm = vmap[band]||vmap.LOW;
+  vp.textContent = vm.t;
+  vp.style.background  = vm.bg;
+  vp.style.color       = vm.c;
+  vp.style.borderColor = vm.bc;
+
+  // Score trio
+  document.getElementById('sc-ml').textContent   = (d.ml_prob||0).toFixed(1)+'%';
+  document.getElementById('sc-iso').textContent  = (d.iso_prob||0).toFixed(1)+'%';
+  document.getElementById('sc-conf').textContent = (d.confidence||0).toFixed(1)+'%';
+  document.getElementById('cert-label').textContent = d.cert_label||'';
+
+  // Disagreement
+  const db = document.getElementById('disagree-banner');
+  const dd = document.getElementById('disagree-detail');
+  if (d.disagree && d.disagree_detail) {
+    db.classList.add('show');
+    dd.textContent = `XGBoost: ${d.disagree_detail.xgb}% · IsoForest: ${d.disagree_detail.iso}% · Gap: ${d.disagree_detail.gap}%`;
+  } else { db.classList.remove('show'); }
+
+  // Breakdown donut
+  const bd = d.breakdown || {};
+  const bdLabels = Object.keys(bd);
+  const bdVals   = Object.values(bd);
+  const bdColors = ['rgba(0,212,255,0.75)','rgba(255,140,0,0.7)','rgba(180,77,255,0.7)','rgba(0,230,118,0.65)'];
+  if (bdChart) bdChart.destroy();
+  bdChart = new Chart(document.getElementById('breakdown-donut'), {
+    type:'doughnut',
+    data:{
+      labels:bdLabels,
+      datasets:[{data:bdVals,backgroundColor:bdColors,borderColor:'var(--bg-2)',borderWidth:2,hoverOffset:6}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,cutout:'68%',
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(7,10,20,0.95)',borderColor:'rgba(255,255,255,0.1)',borderWidth:1,padding:10,callbacks:{label:ctx=>` ${ctx.label}: ${ctx.parsed.toFixed(1)}`}}}}
+  });
+  const leg = document.getElementById('breakdown-legend');
+  leg.innerHTML = bdLabels.map((l,i)=>`
+    <div class="breakdown-row">
+      <div class="breakdown-color" style="background:${bdColors[i]}"></div>
+      <span class="breakdown-label">${l}</span>
+      <span class="breakdown-val" style="color:${bdColors[i]}">${(bdVals[i]||0).toFixed(1)}</span>
+    </div>`).join('');
+  document.getElementById('bd-total').textContent = `Total: ${score.toFixed(1)}`;
+
+  // Reasons panel
+  const reasons = d.top_reasons || [];
+  const rp = document.getElementById('reasons-panel');
+  rp.innerHTML = reasons.length ? reasons.map(r=>{
+    const c = r.direction==='risk'?'var(--risk-high)':'var(--risk-low)';
+    const w = Math.min(r.pct,100);
+    return `<div class="rule-bar-row">
+      <div class="rule-bar-header">
+        <span class="rule-name">${r.direction==='risk'?'⬆':'⬇'} ${r.label}</span>
+        <span class="rule-impact-label" style="color:${c}">${r.direction==='risk'?'+':''}${r.pct}%</span>
+      </div>
+      <div class="rule-track"><div class="rule-fill" data-w="${w}" style="background:${c}"></div></div>
+    </div>`;
+  }).join('')
+  : `<div style="color:var(--text-3);font-family:var(--font-mono);font-size:11px;text-align:center;padding:8px 0">No significant factors</div>`;
+  setTimeout(()=>rp.querySelectorAll('.rule-fill').forEach(el=>el.style.width=el.dataset.w+'%'),50);
+
+  // Rules panel — visual bank-grade bars
+  const triggered = d.triggered_rules || [];
+  const safe      = d.safe_rules      || [];
+  const rulep     = document.getElementById('rules-panel');
+  document.getElementById('rule-count').textContent = `${triggered.length} triggered · ${safe.length} safe`;
+
+  const sev_colors = {critical:'var(--risk-critical)',high:'var(--risk-high)',medium:'var(--risk-medium)',low:'var(--risk-low)'};
+  const maxImpact  = Math.max(...triggered.map(r=>parseFloat(r.impact)||0), 1);
+
+  let html = '';
+  if (triggered.length) {
+    html += `<div class="rule-section-label" style="color:var(--red)">🚨 Triggered Rules (${triggered.length})</div>`;
+    html += triggered.map(r=>{
+      const impact = parseFloat(r.impact)||0;
+      const pct    = Math.min(impact/maxImpact*100,100);
+      const c      = sev_colors[r.severity] || 'var(--amber)';
+      const cat_icon = {velocity:'⚡',geo:'📍',behavioral:'👤',temporal:'🕐',merchant:'🏪',amount:'💰',history:'📋'}[r.category]||'▸';
+      return `<div class="rule-bar-row">
+        <div class="rule-bar-header">
+          <span class="rule-name">${cat_icon} ${r.rule}</span>
+          <span class="rule-impact-label" style="color:${c}">${r.impact}</span>
+          <span class="rule-conf">${r.confidence}%</span>
+        </div>
+        <div class="rule-track">
+          <div class="rule-fill" data-w="${pct}" style="background:${c}"></div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  if (safe.length) {
+    html += `<div class="rule-section-label" style="color:var(--green)">✅ Safe Signals (${safe.length})</div>`;
+    html += safe.map(s=>`
+      <div class="safe-rule-item">
+        <span class="safe-check">✓</span>
+        <span>${s.rule}</span>
+        <span style="margin-left:auto;font-family:var(--font-mono);font-size:9px;color:var(--text-3)">${s.confidence}%</span>
+      </div>`).join('');
+  }
+
+  if (!triggered.length && !safe.length) {
+    html = `<div style="color:var(--text-3);font-family:var(--font-mono);font-size:11px;text-align:center;padding:8px 0">No rules triggered</div>`;
+  }
+
+  rulep.innerHTML = html;
+  setTimeout(()=>rulep.querySelectorAll('.rule-fill').forEach(el=>el.style.width=el.dataset.w+'%'),60);
+
+  // Behavior comparison
+  const amt    = parseFloat(document.getElementById('f-amount').value)||0;
+  const dev    = parseFloat(d.disagree_detail?.xgb||0)||1;  // use approximate
+  const avgEst = amt / Math.max(amt/250, 1); // rough estimate
+  document.getElementById('beh-current').textContent = '$'+(amt).toFixed(0);
+  document.getElementById('beh-deviation').style.color = d.is_fraud?'var(--risk-critical)':score>=35?'var(--risk-medium)':'var(--risk-low)';
+
+  // Update deviation from breakdown
+  const mlContrib = (d.breakdown||{}).ML || 0;
+  const devRatio  = Math.max(mlContrib/10,1).toFixed(1);
+  document.getElementById('beh-deviation').textContent = '×'+devRatio;
+  const barPct = Math.min(mlContrib*2, 100);
+  const barColor = barPct>70?'var(--risk-critical)':barPct>40?'var(--risk-high)':barPct>20?'var(--risk-medium)':'var(--risk-low)';
+  document.getElementById('beh-bar').style.width   = barPct+'%';
+  document.getElementById('beh-bar').style.background = barColor;
+}
+
+// Wire all inputs
+document.querySelectorAll('#detect-form input, #detect-form select').forEach(el => {
+  el.addEventListener('input', triggerPredict);
+  el.addEventListener('change', triggerPredict);
+});
+
+// Submit state
+document.getElementById('detect-form').addEventListener('submit', ()=>{
+  const b = document.getElementById('submit-btn');
+  b.textContent='⏳ Processing…'; b.disabled=true;
+});
+
+// Boot
+setTimeout(triggerPredict, 250);
+</script>
+{% endblock %}

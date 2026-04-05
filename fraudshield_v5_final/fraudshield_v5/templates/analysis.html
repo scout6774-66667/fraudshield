@@ -1,0 +1,622 @@
+{% extends "base.html" %}
+{% block title %}Analysis · {{ txn.id }}{% endblock %}
+{% block page_title %}Transaction Analysis{% endblock %}
+{% block breadcrumb %}/ analysis / {{ txn.id }}{% endblock %}
+
+{% block extra_head %}
+<style>
+/* ── Layout ── */
+.analysis-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+
+/* ── Verdict hero ── */
+.verdict-hero {
+  border-radius:var(--radius-lg); padding:22px 26px;
+  display:flex; align-items:center; justify-content:space-between;
+  gap:16px; border:1px solid; position:relative; overflow:hidden;
+  margin-bottom:16px;
+}
+.verdict-hero.h-fraud { background:linear-gradient(135deg,rgba(255,26,60,0.09) 0%,rgba(255,26,60,0.02) 100%); border-color:rgba(255,26,60,0.28); }
+.verdict-hero.h-safe  { background:linear-gradient(135deg,rgba(0,230,118,0.07) 0%,rgba(0,212,255,0.02) 100%); border-color:rgba(0,230,118,0.22); }
+.verdict-hero::after  { content:''; position:absolute; inset:0; background:linear-gradient(90deg,transparent,rgba(255,255,255,0.012),transparent); animation:shimmer-h 3.5s infinite; background-size:800px 100%; pointer-events:none; }
+@keyframes shimmer-h { 0%{background-position:-800px 0} 100%{background-position:800px 0} }
+
+.v-left  { display:flex; align-items:center; gap:16px; }
+.v-icon  { font-size:44px; flex-shrink:0; }
+.v-title { font-family:var(--font-display); font-size:26px; font-weight:800; line-height:1; }
+.v-meta  { font-family:var(--font-mono); font-size:10px; color:var(--text-2); margin-top:5px; }
+.v-chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
+.v-chip  { padding:2px 9px; border-radius:20px; font-family:var(--font-mono); font-size:9px; font-weight:600; border:1px solid; }
+.v-right { text-align:right; flex-shrink:0; }
+.v-score { font-family:var(--font-display); font-size:50px; font-weight:800; line-height:1; letter-spacing:-2px; }
+.v-score-lbl { font-family:var(--font-mono); font-size:8px; letter-spacing:2px; color:var(--text-3); margin-top:2px; }
+.v-gauge { height:7px; background:var(--bg-5); border-radius:4px; overflow:hidden; margin-top:8px; width:180px; }
+.v-gauge-fill { height:100%; border-radius:4px; width:0; transition:width 1.2s cubic-bezier(0.22,1,0.36,1); }
+
+/* ── Disagree banner ── */
+.dis-banner {
+  background:rgba(255,176,32,0.10); border:1px solid rgba(255,176,32,0.32);
+  border-radius:var(--radius); padding:10px 15px; margin-bottom:14px;
+  font-size:12px; color:var(--amber); display:flex; align-items:flex-start; gap:10px;
+}
+
+/* ── Confidence band ── */
+.conf-row {
+  display:flex; align-items:center; gap:12px; padding:10px 14px;
+  background:var(--bg-3); border:1px solid var(--border-dim);
+  border-radius:var(--radius); margin-bottom:16px;
+}
+.conf-track { flex:1; height:8px; background:var(--bg-5); border-radius:4px; overflow:hidden; position:relative; }
+.conf-fill  { height:100%; border-radius:4px;
+  background:linear-gradient(90deg,var(--risk-low) 0%,var(--risk-medium) 50%,var(--risk-critical) 100%);
+  width:0; transition:width 0.9s ease; }
+.conf-num   { font-family:var(--font-mono); font-size:13px; font-weight:700; flex-shrink:0; }
+.conf-cert  { font-family:var(--font-mono); font-size:9px; color:var(--text-3); flex-shrink:0; }
+
+/* ── Card ── */
+.a-card { background:linear-gradient(145deg,rgba(11,16,32,0.96),rgba(7,10,20,0.98)); border:1px solid var(--border-dim); border-radius:var(--radius-lg); overflow:hidden; }
+.a-ch   { padding:13px 18px 11px; border-bottom:1px solid var(--border-dim); display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.a-ct   { font-family:var(--font-display); font-size:11.5px; font-weight:700; color:var(--text-0); letter-spacing:0.8px; text-transform:uppercase; display:flex; align-items:center; gap:8px; }
+.a-ct .dot { width:6px; height:6px; border-radius:50%; }
+.a-cb   { padding:16px 18px; }
+
+/* ── SHAP bars ── */
+.shap-row { display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.025); }
+.shap-feat { font-family:var(--font-mono); font-size:9px; color:var(--text-1); width:150px; flex-shrink:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.shap-bar-wrap { flex:1; height:6px; background:var(--bg-5); border-radius:3px; overflow:hidden; }
+.shap-bar { height:100%; border-radius:3px; min-width:2px; transition:width 0.7s cubic-bezier(0.22,1,0.36,1); }
+.shap-val { font-family:var(--font-mono); font-size:9px; width:52px; text-align:right; flex-shrink:0; }
+.shap-dir { font-family:var(--font-mono); font-size:9px; width:8px; flex-shrink:0; text-align:center; }
+
+/* ── Rule bars ── */
+.rule-sec-lbl { font-family:var(--font-mono); font-size:9px; letter-spacing:2px; text-transform:uppercase; margin:10px 0 7px; display:flex; align-items:center; gap:8px; }
+.rule-item { margin-bottom:8px; }
+.rule-hdr  { display:flex; justify-content:space-between; align-items:center; margin-bottom:3px; }
+.rule-name { font-size:11px; color:var(--text-1); flex:1; }
+.rule-pts  { font-family:var(--font-mono); font-size:10px; font-weight:700; flex-shrink:0; }
+.rule-conf { font-family:var(--font-mono); font-size:9px; color:var(--text-3); margin-left:5px; flex-shrink:0; }
+.rule-track { height:6px; background:var(--bg-5); border-radius:3px; overflow:hidden; }
+.rule-fill  { height:100%; border-radius:3px; transition:width 0.8s cubic-bezier(0.22,1,0.36,1); }
+.safe-item  { display:flex; align-items:center; gap:8px; padding:5px 0; font-size:11px; color:var(--text-2); border-bottom:1px solid rgba(255,255,255,0.025); }
+
+/* ── Behavior grid ── */
+.beh-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px; }
+.beh-cell { background:var(--bg-3); border:1px solid var(--border-dim); border-radius:var(--radius); padding:10px; text-align:center; }
+.beh-val  { font-family:var(--font-display); font-size:17px; font-weight:800; }
+.beh-key  { font-family:var(--font-mono); font-size:8px; letter-spacing:1.5px; text-transform:uppercase; color:var(--text-3); margin-top:3px; }
+.beh-bar-outer { height:4px; background:var(--bg-5); border-radius:2px; overflow:hidden; margin-top:8px; }
+.beh-bar-inner { height:100%; border-radius:2px; transition:width 0.9s ease; }
+
+/* ── Pipeline ── */
+.pipe-step { display:flex; align-items:flex-start; gap:12px; padding:8px 0; position:relative; }
+.pipe-step:not(:last-child)::after { content:''; position:absolute; left:13px; top:36px; width:1px; height:calc(100% - 8px); background:var(--border-dim); }
+.pipe-num { width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; flex-shrink:0; z-index:1; }
+.pipe-title { font-family:var(--font-display); font-size:12px; font-weight:700; color:var(--text-0); }
+.pipe-desc  { font-size:10.5px; color:var(--text-2); margin-top:2px; line-height:1.5; }
+
+/* ── Recommendations ── */
+.rec-item { padding:8px 11px; background:var(--bg-3); border:1px solid var(--border-dim); border-radius:var(--radius); font-size:12px; color:var(--text-1); margin-bottom:6px; border-left:3px solid; }
+
+/* ── Feedback ── */
+.fb-row { display:flex; gap:10px; }
+.fb-btn { flex:1; padding:8px; border-radius:var(--radius); font-family:var(--font-mono); font-size:11px; font-weight:700; cursor:pointer; border:1px solid; transition:all 0.18s; text-align:center; }
+.fb-fraud { background:var(--red-dim);   color:var(--red);   border-color:rgba(255,59,92,0.3); }
+.fb-safe  { background:var(--green-dim); color:var(--green); border-color:rgba(0,230,118,0.3); }
+.fb-btn:hover { filter:brightness(1.18); transform:translateY(-1px); }
+
+/* ── Chart containers ── */
+.chart-300 { position:relative; height:300px; }
+.chart-220 { position:relative; height:220px; }
+.chart-160 { position:relative; height:160px; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ── Precompute color based on risk band ── #}
+{% if txn.risk_band == 'CRITICAL' %}
+  {% set rcolor = 'var(--risk-critical)' %}
+{% elif txn.risk_band == 'HIGH' %}
+  {% set rcolor = 'var(--risk-high)' %}
+{% elif txn.risk_band == 'MEDIUM' %}
+  {% set rcolor = 'var(--risk-medium)' %}
+{% else %}
+  {% set rcolor = 'var(--risk-low)' %}
+{% endif %}
+
+<!-- ═══ Verdict Hero ═══ -->
+<div class="verdict-hero {{ 'h-fraud' if txn.is_fraud else 'h-safe' }}">
+  <div class="v-left">
+    <div class="v-icon">{{ '🚨' if txn.is_fraud else '✅' }}</div>
+    <div>
+      <div class="v-title" style="color:{{ rcolor }}">{{ txn.status }} — {{ txn.risk_band }}</div>
+      <div class="v-meta">{{ txn.id }} · {{ txn.customer_id }} · {{ txn.merchant }} · {{ txn.get('category','Online') }}</div>
+      <div class="v-chips">
+        <span class="v-chip" style="color:{{ 'var(--red)' if txn.is_fraud else 'var(--green)' }};border-color:{{ 'rgba(255,59,92,0.35)' if txn.is_fraud else 'rgba(0,230,118,0.3)' }}">{{ txn.certainty }}</span>
+        <span class="v-chip" style="color:var(--amber);border-color:rgba(255,176,32,0.3)">{{ txn.confidence }}% confidence</span>
+        <span class="v-chip" style="color:var(--cyan);border-color:rgba(0,212,255,0.25)">{{ txn.device }}</span>
+        {% if txn.disagree %}<span class="v-chip" style="color:var(--amber);border-color:rgba(255,176,32,0.4)">⚠ Ensemble Disagree</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="v-right">
+    <div class="v-score" style="color:{{ rcolor }}">{{ txn.risk_score }}</div>
+    <div class="v-score-lbl">RISK SCORE</div>
+    <div class="v-gauge"><div class="v-gauge-fill" id="vg" style="background:{{ rcolor }}"></div></div>
+    <div style="font-family:var(--font-mono);font-size:9px;color:var(--text-3);margin-top:5px">{{ txn.timestamp }}</div>
+  </div>
+</div>
+
+<!-- Confidence band -->
+<div class="conf-row">
+  <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-2);flex-shrink:0">Confidence</span>
+  <div class="conf-track">
+    <div class="conf-fill" id="cf-fill"></div>
+  </div>
+  <span class="conf-num" style="color:{{ 'var(--green)' if txn.confidence > 75 else ('var(--amber)' if txn.confidence > 45 else 'var(--red)') }}">{{ txn.confidence }}%</span>
+  <span class="conf-cert">{{ txn.certainty }}</span>
+</div>
+
+<!-- Disagreement banner -->
+{% if txn.disagree and txn.disagree_detail %}
+<div class="dis-banner">
+  <span style="font-size:18px;flex-shrink:0">⚠️</span>
+  <div>
+    <strong>Ensemble Model Disagreement</strong><br>
+    <span style="font-size:10.5px">XGBoost: {{ txn.disagree_detail.xgb }}% vs IsoForest: {{ txn.disagree_detail.iso }}% (gap {{ txn.disagree_detail.gap }}%) — manual review recommended.</span>
+  </div>
+</div>
+{% endif %}
+
+<!-- ═══ MAIN GRID ═══ -->
+<div class="analysis-grid">
+
+  <!-- ────────────────────────────────
+       COL 1-A: SHAP Waterfall Chart
+       ──────────────────────────────── -->
+  <div class="a-card">
+    <div class="a-ch">
+      <div class="a-ct"><span class="dot" style="background:var(--cyan);box-shadow:0 0 6px var(--cyan)"></span>SHAP Feature Impact — Waterfall</div>
+      <span style="font-family:var(--font-mono);font-size:9px;color:var(--text-3)">TreeExplainer</span>
+    </div>
+    <div class="a-cb">
+      <div class="chart-300"><canvas id="shapWaterfall"></canvas></div>
+      <div style="margin-top:10px;font-family:var(--font-mono);font-size:9px;color:var(--text-3)">
+        Base value: {{ '%.4f'|format(txn.base_value) }} · Final prediction: {{ txn.risk_score }}%
+      </div>
+    </div>
+  </div>
+
+  <!-- ────────────────────────────────
+       COL 1-B: Hybrid Breakdown Donut
+       ──────────────────────────────── -->
+  <div class="a-card">
+    <div class="a-ch">
+      <div class="a-ct"><span class="dot" style="background:var(--amber);box-shadow:0 0 6px var(--amber)"></span>Risk Score Breakdown</div>
+      <span style="font-family:var(--font-mono);font-size:9px;color:var(--text-3)">Hybrid engine</span>
+    </div>
+    <div class="a-cb">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center">
+        <div style="position:relative;height:200px"><canvas id="bdDonut"></canvas></div>
+        <div id="bd-legend" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+      <!-- Engine score strip -->
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px">
+        {% for lbl, val, c in [('XGBoost ML', txn.ml_prob, 'var(--cyan)'), ('IsoForest', txn.iso_prob, 'var(--purple)'), ('Rule Boost', txn.rule_boost, 'var(--amber)')] %}
+        <div style="background:var(--bg-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:9px;text-align:center">
+          <div style="font-family:var(--font-display);font-size:16px;font-weight:800;color:{{ c }}">{{ val }}%</div>
+          <div style="font-family:var(--font-mono);font-size:8px;color:var(--text-3);margin-top:3px;text-transform:uppercase;letter-spacing:1px">{{ lbl }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ────────────────────────────────
+       COL 2-A: Dynamic Rule Engine Bars
+       ──────────────────────────────── -->
+  <div class="a-card">
+    <div class="a-ch">
+      <div class="a-ct"><span class="dot" style="background:var(--amber);box-shadow:0 0 6px var(--amber)"></span>Rule Engine — Dynamic</div>
+      <span style="font-family:var(--font-mono);font-size:9px;color:var(--text-3)">{{ txn.triggered_rules|length }} triggered · {{ txn.safe_rules|length }} safe</span>
+    </div>
+    <div class="a-cb">
+      {# Compute max impact for proportional bar scaling #}
+      {% set ns = namespace(max_imp=1.0) %}
+      {% for r in txn.triggered_rules %}
+        {% set imp_val = r.impact|replace('+','')|replace('-','')|float %}
+        {% if imp_val > ns.max_imp %}{% set ns.max_imp = imp_val %}{% endif %}
+      {% endfor %}
+
+      {% if txn.triggered_rules %}
+      <div class="rule-sec-lbl" style="color:var(--red)">🚨 Triggered Rules</div>
+      {% for r in txn.triggered_rules %}
+        {% set imp = r.impact|replace('+','')|float %}
+        {% set pct = [(imp / ns.max_imp * 100), 100]|min %}
+        {% set sev_colors = {'critical':'var(--risk-critical)','high':'var(--risk-high)','medium':'var(--risk-medium)','low':'var(--risk-low)'} %}
+        {% set c = sev_colors.get(r.severity, 'var(--amber)') %}
+        {% set cat_icons = {'velocity':'⚡','geo':'📍','behavioral':'👤','temporal':'🕐','merchant':'🏪','amount':'💰','history':'📋'} %}
+        <div class="rule-item">
+          <div class="rule-hdr">
+            <span class="rule-name">{{ cat_icons.get(r.category,'▸') }} {{ r.rule }}</span>
+            <span class="rule-pts" style="color:{{ c }}">{{ r.impact }}</span>
+            <span class="rule-conf">{{ r.confidence }}%</span>
+          </div>
+          <div class="rule-track"><div class="rule-fill" data-w="{{ pct }}" style="background:{{ c }}"></div></div>
+        </div>
+      {% endfor %}
+      {% endif %}
+
+      {% if txn.safe_rules %}
+      <div class="rule-sec-lbl" style="color:var(--green)">✅ Safe Signals</div>
+      {% for s in txn.safe_rules %}
+      <div class="safe-item">
+        <span style="color:var(--risk-low);font-size:12px">✓</span>
+        <span>{{ s.rule }}</span>
+        <span style="margin-left:auto;font-family:var(--font-mono);font-size:9px;color:var(--text-3)">{{ s.confidence }}%</span>
+      </div>
+      {% endfor %}
+      {% endif %}
+
+      {% if not txn.triggered_rules and not txn.safe_rules %}
+      <div style="color:var(--text-3);font-family:var(--font-mono);font-size:11px;text-align:center;padding:14px">No rules triggered</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ────────────────────────────────
+       COL 2-B: Top Reasons + Behavior
+       ──────────────────────────────── -->
+  <div class="a-card">
+    <div class="a-ch">
+      <div class="a-ct"><span class="dot" style="background:var(--purple);box-shadow:0 0 6px var(--purple)"></span>🧠 AI Explanation + Behavior</div>
+    </div>
+    <div class="a-cb">
+      <!-- Top reasons as horizontal bars -->
+      {% for r in txn.top_reasons %}
+        {% set c = 'var(--risk-high)' if r.direction=='risk' else 'var(--risk-low)' %}
+        <div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.025)">
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+            <span style="font-size:12px;color:var(--text-1)">{{ '⬆' if r.direction=='risk' else '⬇' }} {{ r.label }}</span>
+            <span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:{{ c }}">{{ '+' if r.direction=='risk' else '' }}{{ r.pct }}%</span>
+          </div>
+          <div style="height:4px;background:var(--bg-5);border-radius:2px;overflow:hidden">
+            <div style="height:100%;background:{{ c }};border-radius:2px;width:0;transition:width 0.7s ease" data-w="{{ [r.pct,100]|min }}"></div>
+          </div>
+        </div>
+      {% endfor %}
+
+      <hr class="divider" style="margin:14px 0">
+
+      <!-- Behavior comparison -->
+      <div style="font-family:var(--font-mono);font-size:9px;color:var(--text-3);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px">Customer Behavior</div>
+      <div class="beh-grid">
+        <div class="beh-cell">
+          <div class="beh-val" style="color:var(--cyan)">${{ txn.raw_inputs.amount }}</div>
+          <div class="beh-key">This Txn</div>
+        </div>
+        <div class="beh-cell">
+          <div class="beh-val" style="color:var(--text-1)">${{ txn.behavior.avg_spending }}</div>
+          <div class="beh-key">User Avg</div>
+        </div>
+        <div class="beh-cell">
+          {% if txn.behavior.deviation > 4 %}{% set dclr = 'var(--risk-critical)' %}
+          {% elif txn.behavior.deviation > 2.5 %}{% set dclr = 'var(--risk-high)' %}
+          {% elif txn.behavior.deviation > 1.5 %}{% set dclr = 'var(--risk-medium)' %}
+          {% else %}{% set dclr = 'var(--risk-low)' %}{% endif %}
+          <div class="beh-val" style="color:{{ dclr }}">×{{ txn.behavior.deviation }}</div>
+          <div class="beh-key">Deviation</div>
+        </div>
+      </div>
+      <div class="beh-bar-outer">
+        <div class="beh-bar-inner" id="beh-bar"
+          style="background:{{ 'var(--risk-critical)' if txn.behavior.deviation>4 else ('var(--risk-high)' if txn.behavior.deviation>2.5 else 'var(--risk-low)') }}"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ────────────────────────────────
+       COL 3-A: SHAP Bar Chart (sorted)
+       ──────────────────────────────── -->
+  <div class="a-card">
+    <div class="a-ch">
+      <div class="a-ct"><span class="dot"></span>Feature Contribution Bars</div>
+      <span style="font-family:var(--font-mono);font-size:9px;color:var(--text-3)">Sorted by |SHAP|</span>
+    </div>
+    <div class="a-cb">
+      {% set max_abs = namespace(v=0.001) %}
+      {% for feat, val in shap_data.items() %}
+        {% if val|abs > max_abs.v %}{% set max_abs.v = val|abs %}{% endif %}
+      {% endfor %}
+      {% for feat, val in shap_data.items() %}
+        {% set abs_v = val|abs %}
+        {% set pct = (abs_v / max_abs.v * 100)|round %}
+        {% if abs_v > 0.20 %}{% set c = 'var(--risk-critical)' %}
+        {% elif abs_v > 0.10 %}{% set c = 'var(--risk-high)' %}
+        {% elif abs_v > 0.04 %}{% set c = 'var(--purple)' %}
+        {% else %}{% set c = 'var(--cyan)' %}{% endif %}
+        <div class="shap-row">
+          <span class="shap-dir" style="color:{{ c }}">{{ '+' if val > 0 else '−' }}</span>
+          <span class="shap-feat">{{ feat }}</span>
+          <div class="shap-bar-wrap"><div class="shap-bar" data-w="{{ pct }}" style="background:{{ c }}"></div></div>
+          <span class="shap-val" style="color:{{ c }}">{{ '%.4f'|format(val) }}</span>
+        </div>
+      {% endfor %}
+      <div style="margin-top:10px;font-family:var(--font-mono);font-size:9px;color:var(--text-3)">
+        Red = increases risk · Cyan = decreases risk
+      </div>
+    </div>
+  </div>
+
+  <!-- ────────────────────────────────
+       COL 3-B: Pipeline + Feedback
+       ──────────────────────────────── -->
+  <div class="a-card">
+    <div class="a-ch">
+      <div class="a-ct"><span class="dot" style="background:var(--green);box-shadow:0 0 6px var(--green)"></span>Decision Pipeline</div>
+    </div>
+    <div class="a-cb">
+      {% set steps = [
+        ('rgba(0,212,255,0.15)','var(--cyan)','1','Input Captured','16 engineered features · behavioral context'),
+        ('rgba(0,212,255,0.12)','var(--cyan)','2','XGBoost → ' ~ txn.ml_prob ~ '%','250-tree gradient boosting ensemble'),
+        ('rgba(180,77,255,0.14)','var(--purple)','3','IsoForest → ' ~ txn.iso_prob ~ '%','Anomaly detection score'),
+        ('rgba(255,176,32,0.14)','var(--amber)','4','Rule Engine → +' ~ txn.rule_boost ~ '%', txn.triggered_rules|length ~ ' rules triggered'),
+        ('rgba(0,212,255,0.10)','var(--cyan)','5','Hybrid Fusion','65% XGB + 20% ISO + 15% Rules'),
+        (('rgba(255,59,92,0.18)' if txn.is_fraud else 'rgba(0,230,118,0.14)'),('var(--red)' if txn.is_fraud else 'var(--green)'),'6','Verdict: ' ~ txn.status,'Risk ' ~ txn.risk_score ~ '% · ' ~ txn.risk_band),
+      ] %}
+      {% for bg, c, num, title, desc in steps %}
+      <div class="pipe-step">
+        <div class="pipe-num" style="background:{{ bg }};color:{{ c }}">{{ num }}</div>
+        <div>
+          <div class="pipe-title">{{ title }}</div>
+          <div class="pipe-desc">{{ desc }}</div>
+        </div>
+      </div>
+      {% endfor %}
+
+      <hr class="divider" style="margin:12px 0">
+
+      <!-- Recommendations -->
+      {% for rec in txn.recommendations %}
+      <div class="rec-item" style="border-left-color:{{ 'var(--red)' if '🚨' in rec else ('var(--amber)' if '📲' in rec or '👀' in rec else 'var(--green)') }}">{{ rec }}</div>
+      {% endfor %}
+
+      <hr class="divider" style="margin:12px 0">
+
+      <!-- Feedback -->
+      <div style="font-family:var(--font-mono);font-size:9px;color:var(--text-3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">📚 Feedback Learning</div>
+      {% if txn.feedback %}
+      <div style="text-align:center;padding:10px;background:var(--bg-3);border-radius:var(--radius);font-family:var(--font-mono);font-size:11px;color:var(--green)">
+        ✓ {{ txn.feedback.replace('_',' ').title() }} — Recorded
+      </div>
+      {% else %}
+      <div class="fb-row" id="fb-btns">
+        <button class="fb-btn fb-fraud" onclick="sendFeedback('confirmed_fraud')">🚨 Confirm Fraud</button>
+        <button class="fb-btn fb-safe"  onclick="sendFeedback('false_positive')">✅ False Positive</button>
+      </div>
+      <div id="fb-done" style="display:none;text-align:center;padding:10px;font-family:var(--font-mono);font-size:11px;color:var(--green)">✓ Feedback submitted</div>
+      {% endif %}
+    </div>
+  </div>
+
+</div><!-- /analysis-grid -->
+
+<div class="mt-4 flex gap-2">
+  <a href="{{ url_for('detect') }}" class="btn btn-ghost">← New Detection</a>
+  <a href="{{ url_for('history') }}" class="btn btn-ghost">History</a>
+  <a href="{{ url_for('alerts_page') }}" class="btn btn-ghost">Alerts</a>
+  <a href="{{ url_for('dashboard') }}" class="btn btn-ghost">Dashboard</a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* ── Boot animations ── */
+setTimeout(() => { document.getElementById('vg').style.width = '{{ txn.risk_score }}%'; }, 120);
+setTimeout(() => { document.getElementById('cf-fill').style.width = '{{ txn.confidence }}%'; }, 200);
+
+/* ── Behavior bar ── */
+const devPct = Math.min({{ txn.behavior.deviation }} / 8 * 100, 100);
+setTimeout(() => { document.getElementById('beh-bar').style.width = devPct + '%'; }, 300);
+
+/* ── Rule bars ── */
+document.querySelectorAll('.rule-fill[data-w]').forEach((el,i) => {
+  setTimeout(() => { el.style.width = el.dataset.w + '%'; }, 200 + i * 60);
+});
+
+/* ── SHAP bars ── */
+document.querySelectorAll('.shap-bar[data-w]').forEach((el,i) => {
+  setTimeout(() => { el.style.width = el.dataset.w + '%'; }, 150 + i * 45);
+});
+
+/* ── Top reason bars ── */
+document.querySelectorAll('[data-w]').forEach(el => {
+  if (!el.classList.contains('rule-fill') && !el.classList.contains('shap-bar')) {
+    setTimeout(() => { el.style.width = el.dataset.w + '%'; }, 250);
+  }
+});
+
+/* ══════════════════════════════════════════
+   SHAP WATERFALL CHART — accurate Chart.js
+   ══════════════════════════════════════════ */
+(function buildSHAPWaterfall() {
+  const raw = {{ shap_json | safe }};
+  // Sort by absolute value descending, take top 10
+  const sorted = Object.entries(raw)
+    .sort((a,b) => Math.abs(b[1]) - Math.abs(a[1]))
+    .slice(0, 10);
+
+  const labels  = sorted.map(([k]) => k);
+  const values  = sorted.map(([,v]) => v);
+
+  // Build waterfall: cumulative running total from base_value
+  const base = {{ txn.base_value }};
+  let running = base;
+  const starts  = [];
+  const barVals = [];
+
+  values.forEach(v => {
+    starts.push(running);
+    barVals.push(v);
+    running += v;
+  });
+
+  // Transparent "floating base" dataset + colored bar dataset
+  const bgColors = values.map(v =>
+    v > 0 ? 'rgba(255,59,92,0.80)' : 'rgba(0,212,255,0.70)'
+  );
+  const borderColors = values.map(v =>
+    v > 0 ? '#ff3b5c' : '#00d4ff'
+  );
+
+  new Chart(document.getElementById('shapWaterfall'), {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          // Floating base (transparent)
+          label: 'base',
+          data: starts,
+          backgroundColor: 'transparent',
+          borderColor:      'transparent',
+          stack: 'waterfall',
+          borderSkipped: false,
+        },
+        {
+          // Actual SHAP contribution
+          label: 'SHAP',
+          data: barVals,
+          backgroundColor: bgColors,
+          borderColor:      borderColors,
+          borderWidth: 1,
+          borderRadius: 3,
+          borderSkipped: false,
+          stack: 'waterfall',
+        }
+      ]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: 'rgba(7,10,20,0.95)',
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1,
+          padding: 10,
+          callbacks: {
+            label: ctx => {
+              if (ctx.datasetIndex === 0) return null; // hide base
+              const v = ctx.parsed.x;
+              return ` ${v >= 0 ? '+' : ''}${v.toFixed(4)}`;
+            },
+            title: ctx => ctx[0].label,
+          },
+          filter: item => item.datasetIndex !== 0,
+        }
+      },
+      scales: {
+        x: {
+          stacked: true,
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: {
+            font: { family: 'JetBrains Mono', size: 9 },
+            callback: v => v.toFixed(2)
+          }
+        },
+        y: {
+          stacked: true,
+          grid: { display: false },
+          ticks: { font: { family: 'JetBrains Mono', size: 9 } }
+        }
+      },
+      animation: {
+        delay: ctx => ctx.dataIndex * 60,
+        duration: 700,
+      }
+    }
+  });
+})();
+
+/* ══════════════════════════════════════════
+   BREAKDOWN DONUT — accurate data from txn
+   ══════════════════════════════════════════ */
+(function buildDonut() {
+  const bd     = {{ txn.breakdown | tojson }};
+  const labels = Object.keys(bd);
+  const vals   = Object.values(bd).map(v => Math.max(v, 0)); // no negatives in donut
+  const colors = [
+    'rgba(0,212,255,0.78)',
+    'rgba(255,140,0,0.75)',
+    'rgba(180,77,255,0.72)',
+    'rgba(0,230,118,0.68)'
+  ];
+  const borders = ['#00d4ff','#ff8c00','#b44dff','#00e676'];
+
+  new Chart(document.getElementById('bdDonut'), {
+    type: 'doughnut',
+    data: {
+      labels: labels,
+      datasets: [{
+        data: vals,
+        backgroundColor: colors,
+        borderColor: borders,
+        borderWidth: 1,
+        hoverOffset: 7
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '68%',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: 'rgba(7,10,20,0.95)',
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1, padding: 10,
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${ctx.parsed.toFixed(1)}`
+          }
+        }
+      },
+      animation: { animateRotate: true, duration: 900 }
+    }
+  });
+
+  // Legend
+  const leg = document.getElementById('bd-legend');
+  labels.forEach((l, i) => {
+    const total = vals.reduce((a,b) => a+b, 0.001);
+    const pct   = (vals[i] / total * 100).toFixed(1);
+    leg.insertAdjacentHTML('beforeend', `
+      <div style="display:flex;align-items:center;gap:9px">
+        <div style="width:9px;height:9px;border-radius:50%;background:${colors[i]};flex-shrink:0"></div>
+        <span style="font-size:11px;color:var(--text-1);flex:1">${l}</span>
+        <span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:${colors[i]}">${vals[i].toFixed(1)}</span>
+        <span style="font-family:var(--font-mono);font-size:9px;color:var(--text-3)">${pct}%</span>
+      </div>`);
+  });
+})();
+
+/* ── Feedback ── */
+async function sendFeedback(label) {
+  document.querySelectorAll('.fb-btn').forEach(b => b.disabled = true);
+  try {
+    const r = await fetch('/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ txn_id: '{{ txn.id }}', label })
+    });
+    const d = await r.json();
+    if (d.success) {
+      document.getElementById('fb-btns').style.display = 'none';
+      document.getElementById('fb-done').style.display = 'block';
+      showToast('Feedback recorded', 'success');
+    }
+  } catch(e) { showToast('Error', 'info'); }
+}
+</script>
+{% endblock %}

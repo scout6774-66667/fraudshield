@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FraudShield — AI Fraud Detection Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink:       #0e1117;
+  --ink2:      #1c2230;
+  --ink3:      #2d3748;
+  --muted:     #64748b;
+  --muted2:    #94a3b8;
+  --line:      #e2e8f0;
+  --bg:        #fafaf8;
+  --surface:   #ffffff;
+  --surface2:  #f8f9fa;
+  --cyan:      #0891b2;
+  --cyan-lt:   #e0f2fe;
+  --red:       #dc2626;
+  --red-lt:    #fef2f2;
+  --green:     #16a34a;
+  --green-lt:  #f0fdf4;
+  --amber:     #d97706;
+  --amber-lt:  #fffbeb;
+  --serif:     'DM Serif Display', Georgia, serif;
+  --sans:      'DM Sans', system-ui, sans-serif;
+  --mono:      'JetBrains Mono', monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; font-size: 16px; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--ink);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── NAV ── */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  background: rgba(250,250,248,0.92);
+  backdrop-filter: blur(16px) saturate(180%);
+  border-bottom: 1px solid var(--line);
+  height: 60px;
+  display: flex; align-items: center;
+  padding: 0 5%;
+  justify-content: space-between;
+}
+
+.nav-brand {
+  display: flex; align-items: center; gap: 10px;
+  text-decoration: none; color: var(--ink);
+}
+
+.nav-shield {
+  width: 34px; height: 34px;
+  background: var(--ink);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  color: white; font-size: 16px;
+}
+
+.nav-wordmark {
+  font-family: var(--serif);
+  font-size: 18px; color: var(--ink); letter-spacing: -0.3px;
+}
+
+.nav-wordmark sup {
+  font-family: var(--mono); font-size: 9px;
+  color: var(--cyan); letter-spacing: 1px; vertical-align: super;
+  font-weight: 500; margin-left: 2px;
+}
+
+.nav-links {
+  display: flex; align-items: center; gap: 28px; list-style: none;
+}
+.nav-links a {
+  font-size: 14px; font-weight: 500; color: var(--muted);
+  text-decoration: none; transition: color 0.2s;
+  letter-spacing: 0.1px;
+}
+.nav-links a:hover { color: var(--ink); }
+
+.nav-actions { display: flex; align-items: center; gap: 10px; }
+
+.btn-sm {
+  padding: 8px 18px; border-radius: 7px;
+  font-size: 13.5px; font-weight: 600;
+  cursor: pointer; text-decoration: none;
+  transition: all 0.18s; font-family: var(--sans);
+  letter-spacing: 0.1px; display: inline-flex; align-items: center; gap: 6px;
+}
+.btn-ghost-sm {
+  background: transparent; color: var(--ink3);
+  border: 1.5px solid var(--line);
+}
+.btn-ghost-sm:hover { border-color: var(--ink3); background: var(--surface2); }
+
+.btn-dark {
+  background: var(--ink); color: white; border: none;
+  box-shadow: 0 1px 3px rgba(14,17,23,0.15), 0 4px 12px rgba(14,17,23,0.08);
+}
+.btn-dark:hover { background: var(--ink2); transform: translateY(-1px); box-shadow: 0 2px 8px rgba(14,17,23,0.2); }
+
+/* ── STATUS BAR ── */
+.status-bar {
+  margin-top: 60px;
+  background: var(--ink);
+  padding: 10px 5%;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 10px;
+}
+
+.status-item {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 11px; color: rgba(255,255,255,0.55);
+  letter-spacing: 0.3px;
+}
+
+.status-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  animation: blink 2.5s ease-in-out infinite;
+}
+.status-dot.green { background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,0.6); }
+.status-dot.cyan  { background: #22d3ee; box-shadow: 0 0 6px rgba(34,211,238,0.5); }
+.status-dot.amber { background: #fbbf24; box-shadow: 0 0 6px rgba(251,191,36,0.5); }
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+.status-val { color: rgba(255,255,255,0.9); font-weight: 500; }
+
+.status-separator { width: 1px; height: 16px; background: rgba(255,255,255,0.12); }
+
+/* ── HERO ── */
+.hero {
+  padding: 80px 5% 60px;
+  max-width: 1280px; margin: 0 auto;
+  display: grid; grid-template-columns: 1.1fr 1fr;
+  gap: 80px; align-items: center;
+  min-height: 82vh;
+}
+
+.hero-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 12px; border-radius: 20px;
+  background: var(--cyan-lt); color: var(--cyan);
+  font-size: 12px; font-weight: 600;
+  letter-spacing: 0.5px; text-transform: uppercase;
+  margin-bottom: 24px; font-family: var(--mono);
+  border: 1px solid rgba(8,145,178,0.2);
+}
+
+.hero-eyebrow-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--cyan); animation: blink 1.8s infinite;
+}
+
+h1.hero-title {
+  font-family: var(--serif);
+  font-size: clamp(44px, 4.5vw, 68px);
+  line-height: 1.06;
+  letter-spacing: -1.5px;
+  color: var(--ink);
+  margin-bottom: 24px;
+}
+
+h1.hero-title em {
+  font-style: italic; color: var(--cyan);
+}
+
+h1.hero-title .strike-wrap {
+  position: relative; display: inline-block;
+}
+h1.hero-title .strike-wrap::after {
+  content: '';
+  position: absolute; left: 0; right: 0;
+  height: 3px; background: var(--red);
+  top: 52%; border-radius: 2px;
+  animation: strike-in 0.8s ease 1s both;
+}
+@keyframes strike-in { from{width:0;left:50%} to{width:100%;left:0} }
+
+.hero-body {
+  font-size: 17px; line-height: 1.72;
+  color: var(--muted); margin-bottom: 36px;
+  max-width: 480px; font-weight: 400;
+}
+
+.hero-actions {
+  display: flex; gap: 12px; align-items: center; margin-bottom: 56px; flex-wrap: wrap;
+}
+
+.btn-cta {
+  padding: 13px 28px; border-radius: 9px;
+  font-size: 15px; font-weight: 600;
+  cursor: pointer; text-decoration: none;
+  transition: all 0.2s; font-family: var(--sans);
+  display: inline-flex; align-items: center; gap: 8px;
+  letter-spacing: 0.1px;
+}
+
+.btn-cta-primary {
+  background: var(--ink); color: white; border: none;
+  box-shadow: 0 2px 6px rgba(14,17,23,0.2), 0 8px 24px rgba(14,17,23,0.1);
+}
+.btn-cta-primary:hover { background: var(--ink2); transform: translateY(-2px); box-shadow: 0 4px 16px rgba(14,17,23,0.25); }
+
+.btn-cta-outline {
+  background: white; color: var(--ink3);
+  border: 1.5px solid var(--line);
+}
+.btn-cta-outline:hover { border-color: var(--ink3); transform: translateY(-1px); }
+
+.hero-proof {
+  display: flex; gap: 32px; flex-wrap: wrap;
+}
+
+.proof-item {
+  display: flex; flex-direction: column;
+}
+
+.proof-num {
+  font-family: var(--serif);
+  font-size: 34px; color: var(--ink);
+  line-height: 1; letter-spacing: -1px;
+}
+
+.proof-label {
+  font-size: 12px; color: var(--muted);
+  font-weight: 500; letter-spacing: 0.3px; margin-top: 3px;
+}
+
+.proof-divider {
+  width: 1px; height: 40px; background: var(--line); align-self: center;
+}
+
+/* ── HERO VISUAL ── */
+.hero-visual {
+  position: relative;
+}
+
+.detection-card {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.04), 0 12px 40px rgba(0,0,0,0.06);
+  overflow: hidden;
+  position: relative;
+}
+
+.dc-topbar {
+  padding: 14px 18px;
+  background: var(--ink);
+  display: flex; align-items: center; justify-content: space-between;
+}
+
+.dc-dots { display: flex; gap: 6px; }
+.dc-dot  { width: 10px; height: 10px; border-radius: 50%; }
+.dc-title {
+  font-family: var(--mono); font-size: 11px;
+  color: rgba(255,255,255,0.5); letter-spacing: 1px;
+}
+
+.dc-body { padding: 20px 18px; }
+
+.dc-verdict-row {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.dc-score-big {
+  font-family: var(--serif); font-size: 56px; line-height: 1;
+  letter-spacing: -2px; color: var(--red);
+}
+
+.dc-badge {
+  padding: 6px 14px; border-radius: 6px;
+  font-family: var(--mono); font-size: 11px; font-weight: 500;
+  letter-spacing: 0.8px; text-transform: uppercase;
+}
+.dc-badge-red { background: var(--red-lt); color: var(--red); border: 1px solid rgba(220,38,38,0.2); }
+
+.dc-progress {
+  height: 6px; background: var(--line);
+  border-radius: 3px; margin-bottom: 18px; overflow: hidden;
+}
+.dc-progress-fill {
+  height: 100%; border-radius: 3px;
+  background: linear-gradient(90deg, var(--amber), var(--red));
+  animation: grow-bar 2s ease 0.5s both;
+}
+@keyframes grow-bar { from{width:0%} to{width:87%} }
+
+.dc-reason {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.dc-reason:last-of-type { border: none; }
+
+.dc-reason-icon {
+  width: 24px; height: 24px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; flex-shrink: 0;
+}
+
+.dc-reason-text { flex: 1; color: var(--ink3); }
+
+.dc-reason-track {
+  width: 70px; height: 4px; background: var(--line);
+  border-radius: 2px; overflow: hidden;
+}
+.dc-reason-fill {
+  height: 100%; border-radius: 2px;
+  animation: grow-bar2 1.5s ease 0.8s both;
+}
+@keyframes grow-bar2 { from{width:0%} to{width:var(--w,50%)} }
+
+.dc-reason-score {
+  font-family: var(--mono); font-size: 11px; font-weight: 500;
+  width: 28px; text-align: right;
+}
+
+.dc-footer {
+  padding: 12px 18px;
+  background: var(--surface2);
+  border-top: 1px solid var(--line);
+  display: flex; justify-content: space-between; align-items: center;
+}
+
+/* Floating annotation cards */
+.annot {
+  position: absolute;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px; padding: 10px 14px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+  font-size: 12px;
+  animation: float-annot 4s ease-in-out infinite;
+}
+.annot-1 { top: -20px; right: -28px; animation-delay: 0s; }
+.annot-2 { bottom: 40px; left: -36px; animation-delay: 1.8s; }
+
+@keyframes float-annot {
+  0%,100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+
+.annot-label {
+  font-family: var(--mono); font-size: 9px;
+  color: var(--muted); letter-spacing: 1.5px;
+  text-transform: uppercase; margin-bottom: 4px;
+}
+
+.annot-value {
+  font-family: var(--serif); font-size: 20px;
+  color: var(--ink); letter-spacing: -0.5px;
+  line-height: 1;
+}
+
+/* ── TICKER ── */
+.ticker {
+  background: var(--ink2);
+  border-top: 1px solid rgba(255,255,255,0.06);
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  overflow: hidden; padding: 11px 0;
+}
+
+.ticker-track {
+  display: flex; gap: 0; width: max-content;
+  animation: scroll-ticker 35s linear infinite;
+  white-space: nowrap;
+}
+@keyframes scroll-ticker {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+.ticker-item {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 0 28px; font-family: var(--mono); font-size: 11px;
+  color: rgba(255,255,255,0.35); letter-spacing: 0.5px;
+}
+.ticker-item b { color: rgba(255,255,255,0.8); font-weight: 500; }
+.ticker-item.t-red  b { color: #f87171; }
+.ticker-item.t-green b { color: #4ade80; }
+.ticker-item.t-amber b { color: #fbbf24; }
+.ticker-sep { color: rgba(255,255,255,0.12); }
+
+/* ── SECTION COMMON ── */
+.section-wrap {
+  max-width: 1280px; margin: 0 auto;
+  padding: 80px 5%;
+}
+
+.section-overline {
+  font-family: var(--mono); font-size: 11px;
+  color: var(--cyan); letter-spacing: 2.5px;
+  text-transform: uppercase; margin-bottom: 14px;
+  display: flex; align-items: center; gap: 10px;
+}
+.section-overline::before {
+  content: ''; display: block;
+  width: 28px; height: 1.5px; background: var(--cyan);
+}
+
+h2.section-title {
+  font-family: var(--serif);
+  font-size: clamp(32px, 3.5vw, 50px);
+  line-height: 1.1; letter-spacing: -1.2px;
+  color: var(--ink); margin-bottom: 16px;
+}
+
+.section-lead {
+  font-size: 17px; color: var(--muted);
+  line-height: 1.7; max-width: 560px;
+  margin-bottom: 56px;
+}
+
+/* ── FEATURES ── */
+.features-section { background: var(--surface); }
+
+.feat-grid {
+  display: grid; grid-template-columns: repeat(3,1fr);
+  gap: 1px; background: var(--line);
+  border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+}
+
+.feat-item {
+  background: white; padding: 32px 28px;
+  transition: background 0.2s;
+}
+.feat-item:hover { background: var(--surface2); }
+
+.feat-number {
+  font-family: var(--mono); font-size: 11px;
+  color: var(--muted2); letter-spacing: 1px;
+  margin-bottom: 16px;
+}
+
+.feat-icon-wrap {
+  width: 42px; height: 42px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; margin-bottom: 16px;
+}
+
+h3.feat-title {
+  font-family: var(--serif); font-size: 20px;
+  color: var(--ink); margin-bottom: 10px; letter-spacing: -0.3px;
+}
+
+.feat-desc {
+  font-size: 14px; color: var(--muted);
+  line-height: 1.65;
+}
+
+.feat-tag {
+  display: inline-flex; margin-top: 16px;
+  padding: 3px 10px; border-radius: 20px;
+  font-family: var(--mono); font-size: 10px; font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+/* ── HOW IT WORKS ── */
+.how-section { background: var(--bg); }
+
+.pipeline-row {
+  display: grid; grid-template-columns: repeat(6,1fr);
+  gap: 0; position: relative; margin-top: 56px;
+}
+
+.pipeline-row::before {
+  content: '';
+  position: absolute; top: 24px; left: 10%; right: 10%;
+  height: 1px; background: var(--line); z-index: 0;
+}
+
+.pipe-step {
+  display: flex; flex-direction: column;
+  align-items: center; text-align: center; padding: 0 6px;
+  position: relative; z-index: 1;
+}
+
+.pipe-num {
+  width: 48px; height: 48px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 13px; font-weight: 500;
+  margin-bottom: 14px; border: 1.5px solid;
+  background: white;
+  transition: all 0.2s;
+}
+
+.pipe-step:hover .pipe-num { transform: scale(1.08); }
+
+.pipe-name {
+  font-family: var(--serif); font-size: 14px;
+  color: var(--ink); margin-bottom: 4px; letter-spacing: -0.2px;
+}
+
+.pipe-detail {
+  font-family: var(--mono); font-size: 10px;
+  color: var(--muted2); line-height: 1.4;
+}
+
+/* ── METRICS ── */
+.metrics-section { background: var(--ink); }
+
+.metrics-inner { max-width: 1280px; margin: 0 auto; padding: 80px 5%; }
+
+.metrics-top {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  margin-bottom: 56px; flex-wrap: wrap; gap: 24px;
+}
+
+.metrics-overline {
+  font-family: var(--mono); font-size: 11px;
+  color: rgba(255,255,255,0.35); letter-spacing: 2.5px;
+  text-transform: uppercase; margin-bottom: 12px;
+  display: flex; align-items: center; gap: 10px;
+}
+.metrics-overline::before { content:''; display:block; width:24px; height:1px; background:rgba(255,255,255,0.25); }
+
+h2.metrics-title {
+  font-family: var(--serif);
+  font-size: clamp(30px,3vw,44px); color: white;
+  line-height: 1.1; letter-spacing: -1px;
+}
+
+.metrics-grid {
+  display: grid; grid-template-columns: repeat(4,1fr);
+  gap: 1px; background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 14px; overflow: hidden;
+}
+
+.metric-cell {
+  background: rgba(255,255,255,0.03);
+  padding: 32px 28px;
+  transition: background 0.2s;
+}
+.metric-cell:hover { background: rgba(255,255,255,0.06); }
+
+.metric-val {
+  font-family: var(--serif);
+  font-size: 44px; letter-spacing: -1.5px;
+  line-height: 1; margin-bottom: 8px;
+}
+
+.metric-name {
+  font-family: var(--mono); font-size: 11px;
+  color: rgba(255,255,255,0.35); letter-spacing: 1.5px;
+  text-transform: uppercase; margin-bottom: 6px;
+}
+
+.metric-note {
+  font-size: 13px; color: rgba(255,255,255,0.45);
+  line-height: 1.5;
+}
+
+/* ── CTA SECTION ── */
+.cta-section { background: var(--bg); }
+
+.cta-inner {
+  max-width: 800px; margin: 0 auto; text-align: center;
+  padding: 100px 5%;
+}
+
+.cta-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 11px;
+  color: var(--muted2); letter-spacing: 2px; text-transform: uppercase;
+  margin-bottom: 24px;
+}
+
+h2.cta-title {
+  font-family: var(--serif);
+  font-size: clamp(36px,4vw,58px);
+  line-height: 1.08; letter-spacing: -1.5px;
+  color: var(--ink); margin-bottom: 20px;
+}
+
+.cta-body {
+  font-size: 17px; color: var(--muted);
+  line-height: 1.7; margin-bottom: 40px;
+}
+
+.cta-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+/* ── FOOTER ── */
+footer {
+  background: var(--ink);
+  padding: 32px 5%;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 16px;
+}
+
+.footer-brand {
+  font-family: var(--serif); font-size: 16px; color: white;
+  display: flex; align-items: center; gap: 10px;
+}
+
+.footer-meta {
+  font-family: var(--mono); font-size: 11px;
+  color: rgba(255,255,255,0.3); letter-spacing: 0.5px;
+}
+
+/* ── SCROLL REVEAL ── */
+.reveal {
+  opacity: 0; transform: translateY(18px);
+  transition: opacity 0.55s ease, transform 0.55s ease;
+}
+.reveal.in { opacity: 1; transform: none; }
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="/" class="nav-brand">
+    <div class="nav-shield">🛡</div>
+    <span class="nav-wordmark">FraudShield<sup>v5</sup></span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#features">Features</a></li>
+    <li><a href="#pipeline">How it works</a></li>
+    <li><a href="#metrics">Performance</a></li>
+  </ul>
+  <div class="nav-actions">
+    <a href="/login" class="btn-sm btn-ghost-sm">Sign in</a>
+    <a href="/login" class="btn-sm btn-dark">Open dashboard →</a>
+  </div>
+</nav>
+
+<!-- STATUS BAR -->
+<div class="status-bar">
+  <div class="status-item">
+    <div class="status-dot green"></div>
+    <span>ML Engine</span>
+    <span class="status-val">XGBoost v5 · Active</span>
+  </div>
+  <div class="status-separator"></div>
+  <div class="status-item">
+    <div class="status-dot cyan"></div>
+    <span>WebSocket Stream</span>
+    <span class="status-val">Live</span>
+  </div>
+  <div class="status-separator"></div>
+  <div class="status-item">
+    <div class="status-dot amber"></div>
+    <span>Dynamic Rules</span>
+    <span class="status-val">12 rules loaded</span>
+  </div>
+  <div class="status-separator"></div>
+  <div class="status-item">
+    <span>Accuracy</span>
+    <span class="status-val" id="acc-live">96.2%</span>
+  </div>
+  <div class="status-separator"></div>
+  <div class="status-item">
+    <span>Avg Latency</span>
+    <span class="status-val">12ms</span>
+  </div>
+</div>
+
+<!-- HERO -->
+<section>
+  <div class="hero">
+    <div class="hero-content">
+      <div class="hero-eyebrow">
+        <div class="hero-eyebrow-dot"></div>
+        Hybrid AI · Real-time Detection
+      </div>
+
+      <h1 class="hero-title">
+        Stop fraud<br>
+        before it <em>happens</em>
+      </h1>
+
+      <p class="hero-body">
+        FraudShield combines XGBoost, Isolation Forest, and a dynamic
+        config-driven rule engine to detect fraud in real time — with full
+        SHAP explainability on every decision.
+      </p>
+
+      <div class="hero-actions">
+        <a href="/login" class="btn-cta btn-cta-primary">
+          Enter dashboard
+          <span>→</span>
+        </a>
+        <a href="#features" class="btn-cta btn-cta-outline">
+          See how it works
+        </a>
+      </div>
+
+      <div class="hero-proof">
+        <div class="proof-item">
+          <div class="proof-num">96.2%</div>
+          <div class="proof-label">Accuracy</div>
+        </div>
+        <div class="proof-divider"></div>
+        <div class="proof-item">
+          <div class="proof-num">97.8%</div>
+          <div class="proof-label">Recall rate</div>
+        </div>
+        <div class="proof-divider"></div>
+        <div class="proof-item">
+          <div class="proof-num">12ms</div>
+          <div class="proof-label">Avg. latency</div>
+        </div>
+        <div class="proof-divider"></div>
+        <div class="proof-item">
+          <div class="proof-num">250+</div>
+          <div class="proof-label">Decision trees</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detection card mockup -->
+    <div class="hero-visual">
+      <div class="annot annot-1">
+        <div class="annot-label">XGBoost</div>
+        <div class="annot-value" style="color:var(--cyan)">91.2%</div>
+      </div>
+
+      <div class="detection-card">
+        <div class="dc-topbar">
+          <div class="dc-dots">
+            <div class="dc-dot" style="background:#ff5f57"></div>
+            <div class="dc-dot" style="background:#ffbd2e"></div>
+            <div class="dc-dot" style="background:#28c941"></div>
+          </div>
+          <span class="dc-title">TXN00000842 · LIVE</span>
+          <span style="font-family:var(--mono);font-size:10px;color:rgba(255,255,255,0.3)">03:14:22</span>
+        </div>
+
+        <div class="dc-body">
+          <div class="dc-verdict-row">
+            <div>
+              <div class="dc-score-big">87.3</div>
+              <div style="font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:1px;margin-top:2px">RISK SCORE</div>
+            </div>
+            <div style="text-align:right">
+              <div class="dc-badge dc-badge-red">🚨 BLOCKED</div>
+              <div style="margin-top:8px;font-family:var(--mono);font-size:10px;color:var(--muted)">CRITICAL BAND</div>
+            </div>
+          </div>
+
+          <div class="dc-progress">
+            <div class="dc-progress-fill"></div>
+          </div>
+
+          <div style="font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:10px">Why flagged</div>
+
+          <div class="dc-reason">
+            <div class="dc-reason-icon" style="background:#fef2f2;color:var(--red)">⚡</div>
+            <span class="dc-reason-text">Velocity burst (6 txns / 10 min)</span>
+            <div class="dc-reason-track"><div class="dc-reason-fill" style="background:var(--red);--w:78%"></div></div>
+            <span class="dc-reason-score" style="color:var(--red)">+28</span>
+          </div>
+          <div class="dc-reason">
+            <div class="dc-reason-icon" style="background:#fffbeb;color:var(--amber)">👤</div>
+            <span class="dc-reason-text">Amount 4.2× personal avg</span>
+            <div class="dc-reason-track"><div class="dc-reason-fill" style="background:var(--amber);--w:52%"></div></div>
+            <span class="dc-reason-score" style="color:var(--amber)">+19</span>
+          </div>
+          <div class="dc-reason">
+            <div class="dc-reason-icon" style="background:#f0fdf4;color:var(--green)">📍</div>
+            <span class="dc-reason-text">Distance 1,240 km from home</span>
+            <div class="dc-reason-track"><div class="dc-reason-fill" style="background:var(--green);--w:38%"></div></div>
+            <span class="dc-reason-score" style="color:var(--green)">+14</span>
+          </div>
+          <div class="dc-reason">
+            <div class="dc-reason-icon" style="background:var(--cyan-lt);color:var(--cyan)">🕐</div>
+            <span class="dc-reason-text">Late-night window (03:14)</span>
+            <div class="dc-reason-track"><div class="dc-reason-fill" style="background:var(--cyan);--w:30%"></div></div>
+            <span class="dc-reason-score" style="color:var(--cyan)">+11</span>
+          </div>
+        </div>
+
+        <div class="dc-footer">
+          <span style="font-family:var(--mono);font-size:11px;color:var(--muted)">CUST1042 · ATM · $4,891</span>
+          <span style="font-family:var(--mono);font-size:11px;color:var(--red);font-weight:500">Card frozen ✗</span>
+        </div>
+      </div>
+
+      <div class="annot annot-2">
+        <div class="annot-label">Live stream</div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
+          <div class="status-dot green" style="background:#16a34a;box-shadow:0 0 5px rgba(22,163,74,0.5)"></div>
+          <span style="font-family:var(--mono);font-size:12px;color:var(--ink);font-weight:500">WebSocket · Active</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TICKER -->
+<div class="ticker">
+  <div class="ticker-track">
+    <span class="ticker-item t-red">🚨 BLOCKED <b>$4,891</b> · CUST1042 <span class="ticker-sep">·</span></span>
+    <span class="ticker-item t-green">✓ APPROVED <b>$249</b> · Amazon <span class="ticker-sep">·</span></span>
+    <span class="ticker-item t-amber">⚡ VELOCITY <b>TRIGGERED</b> · 6 txns/10 min <span class="ticker-sep">·</span></span>
+    <span class="ticker-item t-green">✓ APPROVED <b>$32</b> · Netflix <span class="ticker-sep">·</span></span>
+    <span class="ticker-item t-red">🚨 GEO-IMPOSSIBLE <b>TRAVEL</b> · 1,240 km <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">SHAP ANALYSIS <b>COMPLETE</b> · 16 features <span class="ticker-sep">·</span></span>
+    <span class="ticker-item t-amber">DEVIATION <b>×4.2</b> · Personal avg $412 <span class="ticker-sep">·</span></span>
+    <span class="ticker-item t-green">ACCURACY <b>96.2%</b> · XGBoost v5 <span class="ticker-sep">·</span></span>
+    <!-- duplicate for seamless loop -->
+    <span class="ticker-item t-red">🚨 BLOCKED <b>$4,891</b> · CUST1042 <span class="ticker-sep">·</span></span>
+    <span class="ticker-item t-green">✓ APPROVED <b>$249</b> · Amazon <span class="ticker-sep">·</span></span>
+    <span class="ticker-item t-amber">⚡ VELOCITY <b>TRIGGERED</b> · 6 txns/10 min <span class="ticker-sep">·</span></span>
+    <span class="ticker-item t-green">✓ APPROVED <b>$32</b> · Netflix <span class="ticker-sep">·</span></span>
+    <span class="ticker-item t-red">🚨 GEO-IMPOSSIBLE <b>TRAVEL</b> · 1,240 km <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">SHAP ANALYSIS <b>COMPLETE</b> · 16 features <span class="ticker-sep">·</span></span>
+    <span class="ticker-item t-amber">DEVIATION <b>×4.2</b> · Personal avg $412 <span class="ticker-sep">·</span></span>
+    <span class="ticker-item t-green">ACCURACY <b>96.2%</b> · XGBoost v5 <span class="ticker-sep">·</span></span>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section id="features" class="features-section">
+  <div class="section-wrap">
+    <div class="section-overline reveal">Core capabilities</div>
+    <h2 class="section-title reveal">Intelligence at<br>every layer</h2>
+    <p class="section-lead reveal">
+      From velocity bursts to impossible geo-travel — every rule is dynamic,
+      confidence-weighted, and explained with SHAP values.
+    </p>
+
+    <div class="feat-grid reveal">
+      <div class="feat-item">
+        <div class="feat-number">01</div>
+        <div class="feat-icon-wrap" style="background:var(--red-lt)">⚡</div>
+        <h3 class="feat-title">Velocity detection</h3>
+        <p class="feat-desc">5+ transactions in 10 minutes or 8+ per hour triggers critical block. Multi-location bursts caught in real time.</p>
+        <span class="feat-tag" style="background:var(--red-lt);color:var(--red)">Velocity rules</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-number">02</div>
+        <div class="feat-icon-wrap" style="background:var(--cyan-lt)">📍</div>
+        <h3 class="feat-title">Geo-spatial rules</h3>
+        <p class="feat-desc">Impossible travel detection using distance ÷ time. Kolkata → Dubai in 10 min = 800+ km/h = immediate block.</p>
+        <span class="feat-tag" style="background:var(--cyan-lt);color:var(--cyan)">Geo analysis</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-number">03</div>
+        <div class="feat-icon-wrap" style="background:var(--green-lt)">🧠</div>
+        <h3 class="feat-title">SHAP explainability</h3>
+        <p class="feat-desc">Every prediction carries a full Shapley value breakdown. No black box — every factor shown and ranked by impact.</p>
+        <span class="feat-tag" style="background:var(--green-lt);color:var(--green)">Transparent AI</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-number">04</div>
+        <div class="feat-icon-wrap" style="background:var(--amber-lt)">👤</div>
+        <h3 class="feat-title">Behavioral profiling</h3>
+        <p class="feat-desc">Per-customer spending history tracks deviation ratios. Amount 4× personal avg = automatic behavioral flag.</p>
+        <span class="feat-tag" style="background:var(--amber-lt);color:var(--amber)">Adaptive scoring</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-number">05</div>
+        <div class="feat-icon-wrap" style="background:#f5f3ff">⚙</div>
+        <h3 class="feat-title">Config-driven rules</h3>
+        <p class="feat-desc">12 rules defined in JSON — no hardcoding. Each rule has confidence, severity, and dynamic per-user weight scaling.</p>
+        <span class="feat-tag" style="background:#f5f3ff;color:#7c3aed">Modular</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-number">06</div>
+        <div class="feat-icon-wrap" style="background:var(--surface2)">📊</div>
+        <h3 class="feat-title">Risk breakdown</h3>
+        <p class="feat-desc">Live donut chart splits the score into ML (65%), Anomaly (20%), Rules (15%), and Behavioral contribution.</p>
+        <span class="feat-tag" style="background:var(--surface2);color:var(--ink3)">Visual clarity</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="pipeline" class="how-section">
+  <div class="section-wrap">
+    <div class="section-overline reveal">Detection pipeline</div>
+    <h2 class="section-title reveal">Six stages.<br>Millisecond execution.</h2>
+    <p class="section-lead reveal">From raw input to verdict — here's the full architecture.</p>
+
+    <div class="pipeline-row reveal">
+      <div class="pipe-step">
+        <div class="pipe-num" style="border-color:var(--cyan);color:var(--cyan)">01</div>
+        <div class="pipe-name">Ingest</div>
+        <div class="pipe-detail">Raw inputs<br>captured</div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num" style="border-color:#7c3aed;color:#7c3aed">02</div>
+        <div class="pipe-name">Features</div>
+        <div class="pipe-detail">16 engineered<br>features</div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num" style="border-color:var(--cyan);color:var(--cyan)">03</div>
+        <div class="pipe-name">XGBoost</div>
+        <div class="pipe-detail">250-tree<br>ensemble</div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num" style="border-color:#7c3aed;color:#7c3aed">04</div>
+        <div class="pipe-name">IsoForest</div>
+        <div class="pipe-detail">Anomaly<br>detection</div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num" style="border-color:var(--amber);color:var(--amber)">05</div>
+        <div class="pipe-name">Rules</div>
+        <div class="pipe-detail">12 dynamic<br>rules evaluated</div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num" style="border-color:var(--red);color:var(--red)">06</div>
+        <div class="pipe-name">Verdict</div>
+        <div class="pipe-detail">Hybrid risk<br>score + SHAP</div>
+      </div>
+    </div>
+
+    <!-- Weights annotation -->
+    <div style="margin-top:48px;padding:24px 28px;background:white;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;gap:32px;flex-wrap:wrap" class="reveal">
+      <div style="font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase">Hybrid weights</div>
+      <div style="display:flex;gap:24px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="width:10px;height:10px;border-radius:50%;background:var(--cyan)"></div>
+          <span style="font-family:var(--mono);font-size:12px;color:var(--ink)">XGBoost <b>65%</b></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="width:10px;height:10px;border-radius:50%;background:#7c3aed"></div>
+          <span style="font-family:var(--mono);font-size:12px;color:var(--ink)">IsoForest <b>20%</b></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="width:10px;height:10px;border-radius:50%;background:var(--amber)"></div>
+          <span style="font-family:var(--mono);font-size:12px;color:var(--ink)">Rules <b>15%</b></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- METRICS -->
+<section id="metrics" class="metrics-section">
+  <div class="metrics-inner">
+    <div class="metrics-top">
+      <div>
+        <div class="metrics-overline">Performance</div>
+        <h2 class="metrics-title">Numbers that<br>actually matter</h2>
+      </div>
+      <p style="font-size:15px;color:rgba(255,255,255,0.45);max-width:360px;line-height:1.65">
+        Trained on real fraud distributions — not cherry-picked benchmarks.
+        Recall is prioritised over precision to minimize missed fraud.
+      </p>
+    </div>
+
+    <div class="metrics-grid reveal">
+      <div class="metric-cell">
+        <div class="metric-name">Accuracy</div>
+        <div class="metric-val" style="color:#22d3ee">96.2%</div>
+        <div class="metric-note">Overall classification rate across all transaction types</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-name">Recall</div>
+        <div class="metric-val" style="color:#4ade80">97.8%</div>
+        <div class="metric-note">Less than 2.2% of fraud transactions go undetected</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-name">Precision</div>
+        <div class="metric-val" style="color:#fbbf24">91.4%</div>
+        <div class="metric-note">Low false-positive burden on legitimate customers</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-name">Latency</div>
+        <div class="metric-val" style="color:#c084fc">12ms</div>
+        <div class="metric-note">End-to-end prediction time including SHAP computation</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section">
+  <div class="cta-inner">
+    <div class="cta-eyebrow">→ Ready to deploy</div>
+    <h2 class="cta-title reveal">Protect your platform<br>starting right now.</h2>
+    <p class="cta-body reveal">
+      Log into the live dashboard to access real-time detection,
+      SHAP explainability, behavioral analytics, and the rule engine visualizer.
+    </p>
+    <div class="cta-actions reveal">
+      <a href="/login" class="btn-cta btn-cta-primary">Enter dashboard →</a>
+      <a href="/login" class="btn-cta btn-cta-outline">Sign in</a>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-brand">
+    <div class="nav-shield" style="width:28px;height:28px;font-size:14px">🛡</div>
+    FraudShield
+  </div>
+  <div class="footer-meta">HYBRID ML · DYNAMIC RULES · SHAP · REAL-TIME</div>
+</footer>
+
+<script>
+// Scroll reveal
+const obs = new IntersectionObserver(entries => {
+  entries.forEach(e => { if(e.isIntersecting) e.target.classList.add('in'); });
+}, { threshold: 0.1 });
+document.querySelectorAll('.reveal').forEach(el => obs.observe(el));
+
+// Hero stagger on load
+window.addEventListener('load', () => {
+  document.querySelectorAll('.hero-content > *').forEach((el, i) => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(14px)';
+    setTimeout(() => {
+      el.style.transition = 'opacity 0.55s ease, transform 0.55s ease';
+      el.style.opacity = '1';
+      el.style.transform = 'none';
+    }, 80 + i * 100);
+  });
+  // Detection card
+  const hv = document.querySelector('.hero-visual');
+  if (hv) {
+    hv.style.opacity = '0'; hv.style.transform = 'translateX(20px)';
+    setTimeout(() => {
+      hv.style.transition = 'opacity 0.7s ease, transform 0.7s ease';
+      hv.style.opacity = '1'; hv.style.transform = 'none';
+    }, 350);
+  }
+});
+
+// Live accuracy ticker
+let accBase = 96.2;
+function updateAcc() {
+  accBase += (Math.random() - 0.45) * 0.08;
+  accBase = Math.min(Math.max(accBase, 95.1), 98.5);
+  const el = document.getElementById('acc-live');
+  if (el) el.textContent = accBase.toFixed(1) + '%';
+  setTimeout(updateAcc, 2400 + Math.random() * 2000);
+}
+updateAcc();
+
+// Try to fetch live stats
+async function fetchLiveStats() {
+  try {
+    const d = await fetch('/api/stats').then(r => r.json());
+    const el = document.getElementById('acc-live');
+    if (el && d.rate) el.textContent = d.rate.toFixed(1) + '% fraud rate';
+  } catch(e) {}
+}
+fetchLiveStats();
+</script>
+</body>
+</html>

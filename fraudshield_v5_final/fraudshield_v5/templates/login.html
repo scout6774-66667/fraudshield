@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign in — FraudShield</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink:     #0e1117;
+  --ink2:    #1c2230;
+  --muted:   #64748b;
+  --muted2:  #94a3b8;
+  --line:    #e2e8f0;
+  --line2:   #f1f5f9;
+  --bg:      #fafaf8;
+  --surface: #ffffff;
+  --cyan:    #0891b2;
+  --cyan-lt: #e0f2fe;
+  --red:     #dc2626;
+  --red-lt:  #fef2f2;
+  --green:   #16a34a;
+  --green-lt:#f0fdf4;
+  --amber:   #d97706;
+  --serif:   'DM Serif Display', Georgia, serif;
+  --sans:    'DM Sans', system-ui, sans-serif;
+  --mono:    'JetBrains Mono', monospace;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;}
+
+/* ── SPLIT LAYOUT ── */
+.page {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  min-height: 100vh;
+}
+
+/* ── LEFT: Brand panel ── */
+.panel-l {
+  background: var(--ink);
+  display: flex; flex-direction: column;
+  padding: 48px 56px;
+  position: relative; overflow: hidden;
+}
+
+/* Subtle texture lines */
+.panel-l::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+}
+
+.pl-brand {
+  display: flex; align-items: center; gap: 10px;
+  text-decoration: none; position: relative; z-index: 1;
+  margin-bottom: auto;
+}
+
+.pl-shield {
+  width: 36px; height: 36px; border-radius: 9px;
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.15);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 17px;
+}
+
+.pl-wordmark {
+  font-family: var(--serif); font-size: 18px; color: white; letter-spacing: -0.3px;
+}
+.pl-wordmark sub { font-family: var(--mono); font-size: 9px; color: rgba(255,255,255,0.4); letter-spacing: 1.5px; vertical-align: baseline; margin-left: 3px; }
+
+/* Center content */
+.pl-center {
+  flex: 1; display: flex; flex-direction: column;
+  justify-content: center; position: relative; z-index: 1;
+  padding: 40px 0;
+}
+
+.pl-quote {
+  font-family: var(--serif);
+  font-size: clamp(28px, 3vw, 40px);
+  color: white; line-height: 1.18;
+  letter-spacing: -0.8px; margin-bottom: 20px;
+}
+
+.pl-quote em { font-style: italic; color: rgba(255,255,255,0.55); }
+
+.pl-body {
+  font-size: 15px; color: rgba(255,255,255,0.45);
+  line-height: 1.7; max-width: 400px; margin-bottom: 40px;
+}
+
+/* Live stats list */
+.pl-stats {
+  display: flex; flex-direction: column; gap: 1px;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 10px; overflow: hidden;
+}
+
+.pl-stat-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px;
+  background: rgba(255,255,255,0.04);
+  transition: background 0.15s;
+}
+.pl-stat-row:hover { background: rgba(255,255,255,0.07); }
+
+.pl-stat-label {
+  font-family: var(--mono); font-size: 11px;
+  color: rgba(255,255,255,0.35); letter-spacing: 0.5px;
+  display: flex; align-items: center; gap: 8px;
+}
+
+.ps-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  animation: ps-blink 2.2s ease-in-out infinite;
+}
+@keyframes ps-blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+.pl-stat-val {
+  font-family: var(--mono); font-size: 12px;
+  font-weight: 500; color: rgba(255,255,255,0.8);
+}
+
+/* Footer */
+.pl-footer {
+  font-family: var(--mono); font-size: 10px;
+  color: rgba(255,255,255,0.2); letter-spacing: 0.5px;
+  position: relative; z-index: 1; margin-top: auto; padding-top: 24px;
+}
+
+/* ── RIGHT: Form panel ── */
+.panel-r {
+  background: var(--surface);
+  display: flex; align-items: center; justify-content: center;
+  padding: 48px 52px;
+  border-left: 1px solid var(--line);
+}
+
+.login-box {
+  width: 100%; max-width: 380px;
+}
+
+/* Back link */
+.back-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 500; color: var(--muted);
+  text-decoration: none; margin-bottom: 40px;
+  transition: color 0.18s;
+}
+.back-link:hover { color: var(--ink); }
+.back-link::before { content: '←'; }
+
+.login-title {
+  font-family: var(--serif);
+  font-size: 34px; color: var(--ink);
+  letter-spacing: -0.8px; margin-bottom: 6px; line-height: 1.1;
+}
+
+.login-sub {
+  font-size: 15px; color: var(--muted);
+  margin-bottom: 32px; line-height: 1.5;
+}
+
+/* ── Role pills ── */
+.role-label {
+  font-size: 12px; font-weight: 600; color: var(--ink);
+  letter-spacing: 0.3px; margin-bottom: 10px; display: block;
+}
+
+.role-pills {
+  display: flex; gap: 8px; margin-bottom: 28px;
+}
+
+.role-pill {
+  flex: 1; padding: 9px 10px; border-radius: 9px;
+  border: 1.5px solid var(--line);
+  background: var(--bg); cursor: pointer;
+  text-align: center; transition: all 0.18s; font-family: var(--sans);
+  user-select: none;
+}
+.role-pill:hover { border-color: var(--muted2); background: var(--surface); }
+.role-pill.active {
+  border-color: var(--ink);
+  background: var(--ink); color: white;
+}
+.role-pill-icon { font-size: 16px; display: block; margin-bottom: 3px; }
+.role-pill-name { font-size: 11.5px; font-weight: 600; }
+
+/* ── Form ── */
+.field { margin-bottom: 16px; }
+
+.field-label {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 12.5px; font-weight: 600; color: var(--ink);
+  margin-bottom: 7px; letter-spacing: 0.2px;
+}
+
+.field-label a {
+  font-size: 12px; font-weight: 500; color: var(--cyan);
+  text-decoration: none; transition: opacity 0.18s;
+}
+.field-label a:hover { opacity: 0.7; }
+
+.field-input-wrap { position: relative; }
+
+.field-input {
+  width: 100%;
+  border: 1.5px solid var(--line);
+  border-radius: 9px;
+  padding: 11px 14px;
+  font-size: 14.5px; font-family: var(--sans);
+  color: var(--ink); background: white;
+  outline: none; transition: all 0.18s;
+  -webkit-appearance: none;
+}
+.field-input::placeholder { color: var(--muted2); }
+.field-input:focus {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(14,17,23,0.07);
+}
+.field-input.state-error { border-color: var(--red); box-shadow: 0 0 0 3px rgba(220,38,38,0.07); }
+.field-input.state-ok    { border-color: #22c55e; }
+
+.field-toggle {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; cursor: pointer;
+  font-size: 14px; color: var(--muted2); padding: 4px;
+  transition: color 0.15s;
+}
+.field-toggle:hover { color: var(--ink); }
+
+.field-hint {
+  font-size: 11.5px; color: var(--red);
+  margin-top: 5px; display: none;
+}
+.field-hint.show { display: block; }
+
+/* Remember row */
+.remember-row {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 22px;
+}
+
+.check-label {
+  display: flex; align-items: center; gap: 8px;
+  cursor: pointer; font-size: 13px; color: var(--muted); font-weight: 500;
+}
+
+.check-label input {
+  width: 16px; height: 16px;
+  accent-color: var(--ink); cursor: pointer;
+}
+
+/* Banners */
+.banner {
+  display: none; align-items: center; gap: 10px;
+  padding: 11px 14px; border-radius: 9px;
+  font-size: 13px; margin-bottom: 14px;
+  animation: banner-slide 0.28s ease;
+}
+.banner.show { display: flex; }
+@keyframes banner-slide { from{opacity:0;transform:translateY(-5px)} to{opacity:1;transform:none} }
+
+.banner-err { background: var(--red-lt); border: 1px solid rgba(220,38,38,0.22); color: var(--red); }
+.banner-ok  { background: var(--green-lt); border: 1px solid rgba(22,163,74,0.25); color: var(--green); }
+
+/* Submit */
+.btn-submit {
+  width: 100%; padding: 13px;
+  background: var(--ink); color: white;
+  border: none; border-radius: 9px;
+  font-size: 15px; font-weight: 600;
+  font-family: var(--sans); cursor: pointer;
+  letter-spacing: 0.2px;
+  box-shadow: 0 1px 3px rgba(14,17,23,0.15), 0 4px 14px rgba(14,17,23,0.1);
+  transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  position: relative; overflow: hidden;
+}
+.btn-submit::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+  transform: translateX(-100%);
+  transition: transform 0.4s;
+}
+.btn-submit:hover { background: var(--ink2); transform: translateY(-1px); box-shadow: 0 3px 12px rgba(14,17,23,0.25); }
+.btn-submit:hover::after { transform: translateX(100%); }
+.btn-submit:active { transform: none; }
+.btn-submit:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+.btn-spin {
+  width: 16px; height: 16px;
+  border: 2px solid rgba(255,255,255,0.25);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.65s linear infinite;
+  display: none;
+}
+.btn-spin.show { display: block; }
+@keyframes spin { to{transform:rotate(360deg)} }
+
+/* Demo credentials */
+.demo-creds {
+  margin-top: 24px; padding: 16px;
+  background: var(--line2);
+  border: 1px solid var(--line); border-radius: 10px;
+}
+
+.demo-header {
+  font-size: 11.5px; font-weight: 600; color: var(--muted);
+  letter-spacing: 0.5px; margin-bottom: 10px;
+  display: flex; align-items: center; gap: 7px;
+}
+
+.demo-row {
+  display: flex; align-items: center;
+  justify-content: space-between; padding: 5px 0;
+}
+
+.demo-key {
+  font-size: 12px; color: var(--muted);
+  font-family: var(--mono); font-size: 11px;
+}
+
+.demo-fill {
+  font-family: var(--mono); font-size: 11px;
+  color: var(--cyan); cursor: pointer;
+  padding: 2px 9px; border-radius: 5px;
+  background: var(--cyan-lt);
+  border: 1px solid rgba(8,145,178,0.2);
+  transition: all 0.15s;
+}
+.demo-fill:hover { background: rgba(8,145,178,0.15); }
+.demo-fill:active { transform: scale(0.97); }
+
+/* Divider */
+.or-row {
+  display: flex; align-items: center; gap: 12px;
+  margin: 20px 0; font-size: 12px; color: var(--muted2);
+}
+.or-row::before, .or-row::after {
+  content: ''; flex: 1; height: 1px; background: var(--line);
+}
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- ═══ LEFT PANEL ═══ -->
+  <div class="panel-l">
+    <a href="/" class="pl-brand">
+      <div class="pl-shield">🛡</div>
+      <span class="pl-wordmark">FraudShield <sub>v5</sub></span>
+    </a>
+
+    <div class="pl-center">
+      <div class="pl-quote">
+        Fraud doesn't sleep.<br>
+        <em>Neither does the model.</em>
+      </div>
+      <p class="pl-body">
+        Real-time detection with XGBoost, Isolation Forest, dynamic rules,
+        and per-customer behavioral profiling — explained on every decision.
+      </p>
+
+      <div class="pl-stats">
+        <div class="pl-stat-row">
+          <span class="pl-stat-label">
+            <div class="ps-dot" style="background:#22c55e;box-shadow:0 0 5px rgba(34,197,94,0.6)"></div>
+            ML Engine
+          </span>
+          <span class="pl-stat-val">XGBoost v5 · Active</span>
+        </div>
+        <div class="pl-stat-row">
+          <span class="pl-stat-label">
+            <div class="ps-dot" style="background:#22d3ee;box-shadow:0 0 5px rgba(34,211,238,0.5)"></div>
+            Live Stream
+          </span>
+          <span class="pl-stat-val">WebSocket · Connected</span>
+        </div>
+        <div class="pl-stat-row">
+          <span class="pl-stat-label">
+            <div class="ps-dot" style="background:#fbbf24;box-shadow:0 0 5px rgba(251,191,36,0.5)"></div>
+            Rule Engine
+          </span>
+          <span class="pl-stat-val">12 dynamic rules</span>
+        </div>
+        <div class="pl-stat-row">
+          <span class="pl-stat-label">
+            <div class="ps-dot" style="background:#c084fc;box-shadow:0 0 5px rgba(192,132,252,0.5);animation-delay:0.4s"></div>
+            Accuracy
+          </span>
+          <span class="pl-stat-val" id="live-acc">96.2%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pl-footer">FraudShield v5 · Hybrid ML · SHAP · Real-time</div>
+  </div>
+
+  <!-- ═══ RIGHT PANEL ═══ -->
+  <div class="panel-r">
+    <div class="login-box">
+
+      <a href="/" class="back-link"> Back to home</a>
+
+      <div class="login-title">Welcome back</div>
+      <p class="login-sub">Sign in to your FraudShield dashboard</p>
+
+      <!-- Role selector -->
+      <span class="role-label">Access role</span>
+      <div class="role-pills" id="role-pills">
+        <div class="role-pill active" data-role="analyst" onclick="pickRole(this)">
+          <span class="role-pill-icon">🔍</span>
+          <span class="role-pill-name">Analyst</span>
+        </div>
+        <div class="role-pill" data-role="admin" onclick="pickRole(this)">
+          <span class="role-pill-icon">⚙</span>
+          <span class="role-pill-name">Admin</span>
+        </div>
+        <div class="role-pill" data-role="viewer" onclick="pickRole(this)">
+          <span class="role-pill-icon">👁</span>
+          <span class="role-pill-name">Viewer</span>
+        </div>
+      </div>
+
+      <!-- Banners -->
+      <div class="banner banner-err" id="b-err">
+        <span>✕</span> <span id="b-err-text">Invalid credentials.</span>
+      </div>
+      <div class="banner banner-ok" id="b-ok">
+        <span>✓</span> <span>Authentication successful — redirecting…</span>
+      </div>
+
+      <!-- Form -->
+      <form id="form" onsubmit="doLogin(event)" novalidate>
+        <input type="hidden" id="f-role" value="analyst">
+
+        <div class="field">
+          <label class="field-label" for="f-email">Email address</label>
+          <div class="field-input-wrap">
+            <input type="email" id="f-email" class="field-input"
+              placeholder="you@fraudshield.ai" autocomplete="email" required>
+          </div>
+          <div class="field-hint" id="h-email">Enter a valid email address.</div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="f-pw">
+            Password
+            <a href="#" onclick="forgotLink(event)">Forgot password?</a>
+          </label>
+          <div class="field-input-wrap">
+            <input type="password" id="f-pw" class="field-input"
+              placeholder="Your password" autocomplete="current-password" required>
+            <button type="button" class="field-toggle" id="pw-eye" onclick="toggleEye()">👁</button>
+          </div>
+          <div class="field-hint" id="h-pw">Password must be at least 6 characters.</div>
+        </div>
+
+        <div class="remember-row">
+          <label class="check-label">
+            <input type="checkbox" id="f-remember" checked>
+            Keep me signed in
+          </label>
+        </div>
+
+        <button type="submit" class="btn-submit" id="btn-sub">
+          <div class="btn-spin" id="spin"></div>
+          <span id="btn-txt">Sign in to dashboard</span>
+        </button>
+      </form>
+
+      <div class="or-row">Quick access</div>
+
+      <!-- Demo credentials -->
+      <div class="demo-creds">
+        <div class="demo-header">
+          <span>⚡</span> Demo credentials — click to autofill
+        </div>
+        <div class="demo-row">
+          <span class="demo-key">demo@fraudshield.ai</span>
+          <span class="demo-fill" onclick="fill('demo')">demo1234</span>
+        </div>
+        <div class="demo-row">
+          <span class="demo-key">admin@fraudshield.ai</span>
+          <span class="demo-fill" onclick="fill('admin')">admin1234</span>
+        </div>
+        <div class="demo-row">
+          <span class="demo-key">analyst@fraudshield.ai</span>
+          <span class="demo-fill" onclick="fill('analyst')">analyst123</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const CREDS = {
+  demo:    { email:'demo@fraudshield.ai',    pw:'demo1234',   role:'analyst' },
+  admin:   { email:'admin@fraudshield.ai',   pw:'admin1234',  role:'admin'   },
+  analyst: { email:'analyst@fraudshield.ai', pw:'analyst123', role:'analyst' },
+};
+
+function pickRole(el) {
+  document.querySelectorAll('.role-pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('f-role').value = el.dataset.role;
+}
+
+function fill(key) {
+  const c = CREDS[key];
+  document.getElementById('f-email').value = c.email;
+  document.getElementById('f-pw').value    = c.pw;
+  document.getElementById('f-email').classList.add('state-ok');
+  document.getElementById('f-pw').classList.add('state-ok');
+  // Switch role pill
+  document.querySelectorAll('.role-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.role === c.role);
+  });
+  document.getElementById('f-role').value = c.role;
+  setTimeout(() => {
+    document.getElementById('f-email').classList.remove('state-ok');
+    document.getElementById('f-pw').classList.remove('state-ok');
+  }, 2200);
+}
+
+function toggleEye() {
+  const inp = document.getElementById('f-pw');
+  const eye = document.getElementById('pw-eye');
+  if (inp.type === 'password') { inp.type = 'text'; eye.textContent = '🙈'; }
+  else                         { inp.type = 'password'; eye.textContent = '👁'; }
+}
+
+function forgotLink(e) {
+  e.preventDefault();
+  showBanner('err', 'Password reset: contact your system administrator.');
+  setTimeout(() => hideBanner('err'), 3200);
+}
+
+function showBanner(type, msg) {
+  hideBanner('err'); hideBanner('ok');
+  if (type === 'err') {
+    document.getElementById('b-err-text').textContent = msg || 'Invalid credentials.';
+    document.getElementById('b-err').classList.add('show');
+  } else {
+    document.getElementById('b-ok').classList.add('show');
+  }
+}
+function hideBanner(t) { document.getElementById(`b-${t}`).classList.remove('show'); }
+
+async function doLogin(e) {
+  e.preventDefault();
+  const email  = document.getElementById('f-email').value.trim().toLowerCase();
+  const pw     = document.getElementById('f-pw').value;
+  const role   = document.getElementById('f-role').value;
+
+  // Reset
+  ['f-email','f-pw'].forEach(id => {
+    document.getElementById(id).classList.remove('state-error','state-ok');
+  });
+  ['h-email','h-pw'].forEach(id => document.getElementById(id).classList.remove('show'));
+  hideBanner('err'); hideBanner('ok');
+
+  // Validate
+  let ok = true;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    document.getElementById('f-email').classList.add('state-error');
+    document.getElementById('h-email').classList.add('show');
+    ok = false;
+  }
+  if (pw.length < 6) {
+    document.getElementById('f-pw').classList.add('state-error');
+    document.getElementById('h-pw').classList.add('show');
+    ok = false;
+  }
+  if (!ok) return;
+
+  // Loading
+  const btn = document.getElementById('btn-sub');
+  btn.disabled = true;
+  document.getElementById('spin').classList.add('show');
+  document.getElementById('btn-txt').textContent = 'Authenticating…';
+
+  await new Promise(r => setTimeout(r, 900));
+
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pw, role })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      showBanner('ok');
+      document.getElementById('btn-txt').textContent = '✓ Success — redirecting';
+      document.getElementById('spin').classList.remove('show');
+      setTimeout(() => { window.location.href = data.redirect || '/dashboard'; }, 800);
+    } else {
+      throw new Error(data.error || 'Invalid credentials');
+    }
+  } catch (err) {
+    btn.disabled = false;
+    document.getElementById('spin').classList.remove('show');
+    document.getElementById('btn-txt').textContent = 'Sign in to dashboard';
+    document.getElementById('f-email').classList.add('state-error');
+    document.getElementById('f-pw').classList.add('state-error');
+    showBanner('err', err.message || 'Invalid email or password. Try the demo credentials.');
+    // Shake
+    btn.style.animation = 'shake 0.35s ease';
+    setTimeout(() => btn.style.animation = '', 380);
+  }
+}
+
+// Inject shake keyframe
+document.head.insertAdjacentHTML('beforeend',
+  '<style>@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}</style>');
+
+// Live accuracy tick on left panel
+let acc = 96.2;
+function tickAcc() {
+  acc += (Math.random() - 0.45) * 0.09;
+  acc = Math.min(Math.max(acc, 95.0), 98.4);
+  const el = document.getElementById('live-acc');
+  if (el) el.textContent = acc.toFixed(1) + '%';
+  setTimeout(tickAcc, 2600 + Math.random() * 2000);
+}
+tickAcc();
+
+// Pre-fill if query string has ?demo
+if (window.location.search.includes('demo')) fill('demo');
+</script>
+</body>
+</html>

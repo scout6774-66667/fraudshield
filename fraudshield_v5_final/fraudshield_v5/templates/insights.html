@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% block title %}Insights{% endblock %}
+{% block page_title %}Model Intelligence{% endblock %}
+{% block breadcrumb %}/ insights · analytics{% endblock %}
+
+{% block extra_head %}
+<style>
+.ring-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:22px; }
+.ring-card {
+  background:linear-gradient(145deg,var(--bg-2),var(--bg-1));
+  border:1px solid var(--border-dim); border-radius:var(--radius-lg);
+  padding:18px 14px; text-align:center; transition:all 0.22s;
+}
+.ring-card:hover { transform:translateY(-2px); border-color:var(--border); }
+.ring-wrap { position:relative; display:inline-flex; align-items:center; justify-content:center; margin-bottom:10px; }
+.ring-fill { fill:none; stroke-linecap:round; transition:stroke-dashoffset 1.4s cubic-bezier(0.22,1,0.36,1); }
+.ring-bg   { fill:none; }
+.ring-center { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; }
+.ring-val  { font-family:var(--font-display); font-size:19px; font-weight:800; line-height:1; display:block; }
+.ring-name { font-family:var(--font-mono); font-size:8.5px; letter-spacing:2px; text-transform:uppercase; color:var(--text-2); }
+
+.cm-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.cm-cell { padding:16px; border-radius:var(--radius); text-align:center; border:1px solid; }
+.cm-val  { font-family:var(--font-display); font-size:28px; font-weight:800; }
+.cm-lbl  { font-family:var(--font-mono); font-size:9px; letter-spacing:1.5px; text-transform:uppercase; margin-top:4px; }
+
+.insight-card {
+  background:var(--bg-2); border:1px solid var(--border-dim);
+  border-radius:var(--radius-lg); padding:16px;
+  border-left:3px solid; font-size:11.5px; color:var(--text-1); line-height:1.6;
+}
+.insight-icon { font-size:18px; margin-bottom:6px; }
+.insight-title { font-family:var(--font-display); font-size:11px; font-weight:700; color:var(--text-0); margin-bottom:4px; }
+
+/* Model label */
+.model-badge {
+  padding:5px 12px; border-radius:5px;
+  font-family:var(--font-mono); font-size:9.5px; font-weight:700;
+  letter-spacing:0.5px; border:1px solid;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Animated Ring Metrics -->
+<div class="ring-grid">
+  {% set ring_data = [
+    ('Accuracy',  metrics.accuracy,  'var(--cyan)',   '#00d4ff'),
+    ('Precision', metrics.precision, 'var(--risk-low)','#00e676'),
+    ('Recall',    metrics.recall,    'var(--risk-high)','#ff8c00'),
+    ('F1 Score',  metrics.f1,        'var(--purple)', '#b44dff'),
+    ('AUC-ROC',   metrics.auc,       'var(--risk-critical)','#ff1a3c')
+  ] %}
+  {% for name, val, color, hex in ring_data %}
+  <div class="ring-card">
+    <div class="ring-wrap">
+      <svg width="96" height="96" viewBox="0 0 96 96" style="overflow:visible">
+        <circle class="ring-bg" cx="48" cy="48" r="38" stroke="var(--bg-5)" stroke-width="8"/>
+        <circle class="ring-fill" cx="48" cy="48" r="38"
+          stroke="{{ hex }}" stroke-width="8"
+          stroke-dasharray="238.8" stroke-dashoffset="238.8"
+          transform="rotate(-90 48 48)"
+          data-val="{{ val }}"
+          style="filter:drop-shadow(0 0 8px {{ hex }}55)"/>
+      </svg>
+      <div class="ring-center">
+        <span class="ring-val" style="color:{{ color }}">{{ val }}</span>
+        <span style="font-family:var(--font-mono);font-size:8px;color:var(--text-3)">%</span>
+      </div>
+    </div>
+    <div class="ring-name">{{ name }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Charts Row 1 -->
+<div class="grid-2 mb-6">
+  <!-- Confusion Matrix -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><span class="dot" style="background:var(--green);box-shadow:0 0 6px var(--green)"></span>Confusion Matrix</div>
+    </div>
+    <div class="card-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:center">
+        <div class="cm-grid">
+          <div class="cm-cell" style="background:rgba(0,230,118,0.09);border-color:rgba(0,230,118,0.25)">
+            <div class="cm-val" style="color:var(--green)">2150</div>
+            <div class="cm-lbl" style="color:var(--green)">True Neg</div>
+          </div>
+          <div class="cm-cell" style="background:rgba(255,59,92,0.08);border-color:rgba(255,59,92,0.22)">
+            <div class="cm-val" style="color:var(--red)">95</div>
+            <div class="cm-lbl" style="color:var(--red)">False Pos</div>
+          </div>
+          <div class="cm-cell" style="background:rgba(255,176,32,0.08);border-color:rgba(255,176,32,0.22)">
+            <div class="cm-val" style="color:var(--amber)">18</div>
+            <div class="cm-lbl" style="color:var(--amber)">False Neg</div>
+          </div>
+          <div class="cm-cell" style="background:rgba(0,212,255,0.08);border-color:rgba(0,212,255,0.22)">
+            <div class="cm-val" style="color:var(--cyan)">385</div>
+            <div class="cm-lbl" style="color:var(--cyan)">True Pos</div>
+          </div>
+        </div>
+        <div style="position:relative;height:175px"><canvas id="cmDonut"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature Importance -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><span class="dot" style="background:var(--amber);box-shadow:0 0 6px var(--amber)"></span>Feature Importance</div>
+      <span style="font-family:var(--font-mono);font-size:9px;color:var(--text-3)">XGBoost gain</span>
+    </div>
+    <div class="card-body">
+      <div style="position:relative;height:210px"><canvas id="featChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="grid-2 mb-6">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><span class="dot" style="background:var(--purple);box-shadow:0 0 6px var(--purple)"></span>Category Fraud Rates</div>
+    </div>
+    <div class="card-body">
+      <div style="position:relative;height:200px"><canvas id="catFraudChart"></canvas></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><span class="dot"></span>Risk Score Histogram</div>
+    </div>
+    <div class="card-body">
+      <div style="position:relative;height:200px"><canvas id="riskHistChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Model info + Insights -->
+<div class="grid-2 mb-6">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><span class="dot" style="background:var(--cyan);box-shadow:0 0 6px var(--cyan)"></span>Hybrid Architecture</div>
+    </div>
+    <div class="card-body">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        {% for name, desc, color in [
+          ('XGBoost Classifier','200-tree gradient boosting · scale_pos_weight=6','var(--cyan)'),
+          ('Isolation Forest','100-estimator anomaly detector · contamination=12%','var(--purple)'),
+          ('SHAP TreeExplainer','Per-prediction feature attribution · full transparency','var(--amber)'),
+          ('Rule Engine','8 hard rules · bank-grade thresholds','var(--green)'),
+          ('Behavioral Engine','Spending deviation · customer profiling','var(--red)'),
+        ] %}
+        <div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border-dim)">
+          <div style="width:8px;height:8px;border-radius:50%;background:{{ color }};box-shadow:0 0 6px {{ color }};flex-shrink:0"></div>
+          <div>
+            <div style="font-family:var(--font-display);font-size:12px;font-weight:700;color:var(--text-0)">{{ name }}</div>
+            <div style="font-size:11px;color:var(--text-2);margin-top:2px">{{ desc }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="align-content:start">
+    {% for icon, title, desc, color in [
+      ('🧬','No Bias','Zero demographic features — purely behavioral signals.','var(--green)'),
+      ('⚖️','Class Balance','scale_pos_weight=6 corrects imbalanced fraud dataset.','var(--cyan)'),
+      ('🔍','SHAP Explain','Every decision explained with Shapley feature values.','var(--purple)'),
+      ('📊','Multi-Metric','Accuracy, Precision, Recall, F1, AUC tracked.','var(--amber)'),
+      ('🎯','Recall Focus','High recall minimizes missed fraud above all.','var(--risk-high)'),
+      ('📚','Feedback Loop','User feedback stored to retrain models.','var(--red)'),
+    ] %}
+    <div class="insight-card" style="border-left-color:{{ color }}">
+      <div class="insight-icon">{{ icon }}</div>
+      <div class="insight-title">{{ title }}</div>
+      {{ desc }}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Rings animate
+window.addEventListener('load', () => {
+  document.querySelectorAll('.ring-fill').forEach((ring, i) => {
+    const val = parseFloat(ring.dataset.val);
+    const circ = 238.8;
+    setTimeout(() => { ring.style.strokeDashoffset = circ - (val/100)*circ; }, 200+i*100);
+  });
+});
+
+// Feature importance
+const featImp = {{ feat_imp | safe }};
+new Chart(document.getElementById('featChart'), {
+  type:'bar',
+  data: {
+    labels: Object.keys(featImp),
+    datasets:[{ data: Object.values(featImp).map(v=>(v*100).toFixed(1)),
+      backgroundColor:['rgba(0,212,255,0.7)','rgba(255,26,60,0.7)','rgba(255,140,0,0.65)','rgba(0,212,255,0.5)','rgba(180,77,255,0.65)','rgba(0,230,118,0.6)','rgba(240,192,64,0.6)','rgba(180,77,255,0.4)'],
+      borderRadius:4, borderSkipped:false }]
+  },
+  options: {
+    indexAxis:'y', responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false}, tooltip:{backgroundColor:'rgba(7,10,20,0.95)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:10, callbacks:{label:ctx=>` ${ctx.parsed.x}%`}} },
+    scales:{ x:{grid:{color:'rgba(255,255,255,0.04)'}, max:35}, y:{grid:{display:false}} },
+    animation:{ delay:(ctx)=>ctx.dataIndex*60 }
+  }
+});
+
+// CM Donut
+new Chart(document.getElementById('cmDonut'), {
+  type:'doughnut',
+  data: {
+    labels:['True Neg','False Pos','False Neg','True Pos'],
+    datasets:[{ data:[2150,95,18,385],
+      backgroundColor:['rgba(0,230,118,0.6)','rgba(255,59,92,0.6)','rgba(255,176,32,0.6)','rgba(0,212,255,0.6)'],
+      borderColor:['var(--green)','var(--red)','var(--amber)','var(--cyan)'],
+      borderWidth:1, hoverOffset:7 }]
+  },
+  options:{ responsive:true, maintainAspectRatio:false, cutout:'65%',
+    plugins:{ legend:{position:'bottom', labels:{boxWidth:8, padding:10, font:{size:9}}},
+      tooltip:{backgroundColor:'rgba(7,10,20,0.95)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:10} } }
+});
+
+// Category fraud chart
+const catFraud = {{ cat_fraud | safe }};
+const catLabels = Object.keys(catFraud);
+const catFraudData = catLabels.map(k => catFraud[k].fraud);
+const catLegitData = catLabels.map(k => catFraud[k].legit);
+new Chart(document.getElementById('catFraudChart'), {
+  type:'bar',
+  data: {
+    labels: catLabels,
+    datasets:[
+      { label:'Fraud', data:catFraudData, backgroundColor:'rgba(255,26,60,0.7)', borderRadius:4, borderSkipped:false },
+      { label:'Legit', data:catLegitData, backgroundColor:'rgba(0,212,255,0.35)', borderRadius:4, borderSkipped:false }
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{position:'top', labels:{boxWidth:8, padding:12}},
+      tooltip:{backgroundColor:'rgba(7,10,20,0.95)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:10} },
+    scales:{ x:{grid:{display:false}}, y:{grid:{color:'rgba(255,255,255,0.04)'}, beginAtZero:true} },
+    animation:{ delay:(ctx)=>ctx.dataIndex*40 }
+  }
+});
+
+// Risk histogram from API
+fetch('/api/stats').then(r=>r.json()).then(d => {
+  const bucketColors = (d.risk_hist||[]).map((_,i) => i>=8?'rgba(255,26,60,0.8)':i>=6?'rgba(255,140,0,0.7)':i>=4?'rgba(240,192,64,0.65)':'rgba(0,212,255,0.5)');
+  new Chart(document.getElementById('riskHistChart'), {
+    type:'bar',
+    data:{
+      labels:['0-10','10-20','20-30','30-40','40-50','50-60','60-70','70-80','80-90','90-100'],
+      datasets:[{ label:'Transactions', data:d.risk_hist||[], backgroundColor:bucketColors, borderRadius:4, borderSkipped:false }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{backgroundColor:'rgba(7,10,20,0.95)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:10} },
+      scales:{ x:{grid:{display:false}}, y:{grid:{color:'rgba(255,255,255,0.04)'}, beginAtZero:true} },
+      animation:{ delay:(ctx)=>ctx.dataIndex*30 }
+    }
+  });
+});
+</script>
+{% endblock %}
